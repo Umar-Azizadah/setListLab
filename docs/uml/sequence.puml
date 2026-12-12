@@ -1,0 +1,113 @@
+@startuml
+title Setlist Lab — asynchronous request/result flow
+autonumber
+actor Performer
+participant Browser
+box "REST JVM"
+participant "AnalysisController" as REST
+database "ReportRepository /\nReportContext + State" as Store
+participant "ReportEventConsumer" as Events
+end box
+queue "RabbitMQ\nanalysis.requests" as Requests
+queue "RabbitMQ\nanalysis.events" as EventQueue
+box "Worker JVM (may initially be stopped)"
+participant "AnalysisRequestConsumer" as Worker
+participant "AnalyzeSetlistCommand" as Command
+participant "SetlistAnalysisFacade" as Facade
+participant "CachingTrackCatalogProxy" as Cache
+participant "MusicBrainzAdapter" as Adapter
+participant "CutSelectionStrategy" as Strategy
+participant "AnalysisReport.Builder" as Builder
+end box
+participant MusicBrainz
+
+Performer -> Browser : Analyze valid draft
+Browser -> Browser : capture snapshot, revision, submission token
+Browser -> REST : POST /api/analyses (snapshot)
+alt invalid input
+  REST --> Browser : 400 field errors; no publication
+else valid input
+  REST -> Store : create reportId + Queued context
+  REST -> Requests : persistent AnalysisRequested\ncorrelationId = reportId
+  alt broker nack / return / unavailable / confirmation timeout
+    Requests --> REST : acceptance not established
+    REST -> Store : fail if nonterminal (first terminal wins)
+    REST --> Browser : 503; timeout marked uncertain
+    note over Browser : No automatic resubmission; late events cannot replace terminal state.
+  else broker confirms routed publication
+    Requests --> REST : confirm
+    REST --> Browser : 202 {reportId} + Location
+    note over Requests,Worker
+      Worker stopped: request waits durably, report stays Queued.
+      No queue-wait timeout; REST must remain running.
+    end note
+    Requests -> Worker : deliver request (manual ack, prefetch 1)
+    Worker -> EventQueue : publish persistent AnalysisStarted
+    EventQueue --> Worker : publisher confirm
+    EventQueue -> Events : deliver Started (correlated reportId)
+    Events -> Store : transition Queued -> Processing
+    Events -> EventQueue : ack after recording
+    Worker -> Command : create immutable request command; execute()
+    Command -> Facade : analyze(snapshot)
+    loop each entry
+      Facade -> Cache : resolve(title, artist)
+      alt successful cache hit
+        Cache --> Facade : known resolution
+      else cache miss
+        Cache -> Adapter : resolve(title, artist)
+        Adapter -> Adapter : worker-wide >=1.1s spacing
+        Adapter -> MusicBrainz : escaped/encoded search; identification; 5s timeouts
+        MusicBrainz --> Adapter : JSON / error / timeout
+        Adapter -> Adapter : exact matching, completeness, duration checks
+        Adapter --> Cache : resolved or unresolved reason
+        Cache -> Cache : cache successes only; bounded LRU
+        Cache --> Facade : resolution
+      end
+    end
+    alt all durations resolved
+      Facade -> Strategy : exact subset selection (respect locks)
+      Strategy --> Facade : Fits / cuts / no valid solution
+    else some unresolved
+      note over Facade : Partial known runtime; no cuts.
+    end
+    Facade -> Builder : construct consistent immutable result
+    Builder --> Facade : AnalysisReport
+    Facade --> Command : result (or operational failure)
+    Command --> Worker : result / safe error + partial information
+    Worker -> EventQueue : AnalysisCompleted or AnalysisFailed
+    alt terminal publication confirmed
+      EventQueue --> Worker : confirm
+      Worker -> Requests : ack request
+      EventQueue -> Events : deliver terminal event
+      Events -> Store : record first terminal result atomically
+      Events -> EventQueue : ack after recording
+    else publication fails or confirm missing
+      Worker -> Worker : stop/close consumer connection; no ack
+      note over Requests,Worker : Request eligible for redelivery; execution may repeat.
+    end
+    loop selected report approximately every 1s until terminal
+      Browser -> REST : GET /api/reports/{reportId}
+      REST -> Store : consistent snapshot/status/result
+      Store --> REST : report envelope
+      REST --> Browser : 200 (including Failed)
+      Browser -> Browser : render only if reportId/token still current
+    end
+    opt Completed / Cuts Suggested and draft revision unchanged
+      Performer -> Browser : Apply suggestions
+      Browser -> Browser : remove IDs; preserve order; increment revision
+    end
+  end
+end
+
+note over Events,Store
+  Started may be missed: Queued -> terminal is legal.
+  Duplicate/delayed events cannot regress terminal state.
+  Unknown report ID: log and ack, no reconstruction.
+  Malformed messages: reject without requeue; safe failure if identifiable.
+end note
+note over Worker,EventQueue
+  If Started publication fails, stop without acknowledging request.
+  Malformed request: reject; if ID recoverable, publish Failed when possible.
+  Unconfirmed failure publication: stop without ack.
+end note
+@enduml

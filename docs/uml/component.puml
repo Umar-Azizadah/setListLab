@@ -1,0 +1,54 @@
+@startuml
+title Setlist Lab — deployment and ownership
+skinparam componentStyle rectangle
+
+node "Browser" {
+  component "Single HTML/CSS/JS screen\nDraft + revision + selected report" as UI
+}
+node "REST JVM\nRestApplication" {
+  component "Static assets + REST API\nPOST /api/analyses\nGET /api/reports/{reportId}" as API
+  component "Request publisher" as Publisher
+  component "Report event consumer" as Consumer
+  component "Thread-safe in-memory reports\nSnapshots + State + results\nLost on REST restart" as Reports
+}
+node "Local RabbitMQ" {
+  queue "analysis.requests\ndurable" as Requests
+  queue "analysis.events\ndurable" as Events
+}
+node "Worker JVM (no web server)\nWorkerApplication" {
+  component "Request consumer\nCommand invoker; prefetch 1" as Worker
+  component "AnalyzeSetlistCommand" as Command
+  component "SetlistAnalysisFacade\nStrategy + Report Builder" as Analysis
+  component "CachingTrackCatalogProxy\nIn-memory LRU: 100 successes" as Cache
+  component "MusicBrainzAdapter\nMatching, rate limit, timeouts" as Adapter
+  component "Event publisher" as ResultPublisher
+}
+cloud "MusicBrainz\nPublic recording metadata" as MB
+
+UI --> API : same-origin HTTP\nsubmit snapshot / poll report\nGET / serves UI
+API --> Reports : create / read report
+API --> Publisher : publish immutable snapshot
+Publisher --> Requests : AMQP JSON AnalysisRequested\ndefault exchange; queue routing key
+Requests --> Worker : AMQP delivery / manual ack
+Worker --> Command : invoke
+Command --> Analysis : analyze snapshot
+Analysis --> Cache : TrackCatalog
+Cache --> Adapter : delegate misses
+Adapter --> MB : HTTPS recording search / JSON\nidentified; >=1.1s spacing; 5s timeouts
+Worker --> ResultPublisher : Started / Completed / Failed
+ResultPublisher --> Events : AMQP JSON; correlationId = reportId
+Events --> Consumer : AMQP delivery / manual ack
+Consumer --> Reports : lifecycle + first terminal result
+
+note bottom of Requests
+  Both queues: durable, non-exclusive, non-auto-delete.
+  Persistent messages, mandatory routing, publisher confirms.
+  No expiry, DLQ or retry infrastructure.
+  REST declares both before accepting submissions.
+end note
+note bottom of Analysis
+  One Maven project, separate independently launched JVMs.
+  Shared contract source does not imply shared runtime memory.
+  Worker owns no authoritative report repository.
+end note
+@enduml

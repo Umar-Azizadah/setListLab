@@ -1,0 +1,159 @@
+@startuml
+title Setlist Lab — design participants (logical, not cross-JVM calls)
+skinparam classAttributeIconSize 0
+hide empty members
+
+package contracts {
+  class SetlistSnapshot <<immutable>> {
+    name
+    timeLimitMs : long
+    entries : List<SetlistEntry>
+  }
+  class SetlistEntry <<immutable>> {
+    entryId
+    title
+    artist
+    locked : boolean
+  }
+  class AnalysisRequested <<JSON data>> {
+    reportId
+    snapshot
+  }
+  class TrackResolution <<value>> {
+    entryId
+    status
+    durationMs : Long
+    reason
+  }
+  class AnalysisReport <<Builder: Product>> {
+    entries
+    knownRuntimeMs : long
+    runtimeComplete : boolean
+    outcome
+    removalEntryIds
+    resultingRuntimeMs : Long
+  }
+  class "AnalysisReport.Builder" as ReportBuilder <<Builder>> {
+    +build() : AnalysisReport
+  }
+  SetlistSnapshot *-- "3..5" SetlistEntry
+  AnalysisRequested *-- SetlistSnapshot
+  AnalysisReport *-- "3..5" TrackResolution
+  ReportBuilder ..> AnalysisReport : validates / creates
+  ReportBuilder --> SetlistSnapshot : validates against
+}
+
+package rest {
+  class AnalysisController {
+    +submit(snapshot)
+    +getReport(reportId)
+  }
+  class ReportRepository <<in-memory>>
+  class RequestPublisher
+  class ReportEventConsumer
+  class ReportContext <<State: Context>> {
+    reportId
+    snapshot
+    result
+    error
+    +onStarted()
+    +onCompleted(result)
+    +onFailed(error, partial)
+  }
+  interface ReportState <<State>> {
+    +onStarted(context)
+    +onCompleted(context, result)
+    +onFailed(context, error, partial)
+  }
+  class QueuedState <<State: ConcreteState>>
+  class ProcessingState <<State: ConcreteState>>
+  class CompletedState <<State: ConcreteState>>
+  class FailedState <<State: ConcreteState>>
+  AnalysisController --> ReportRepository
+  AnalysisController --> RequestPublisher
+  RequestPublisher ..> AnalysisRequested : publishes JSON
+  ReportEventConsumer --> ReportRepository : locate / record / ack
+  ReportRepository *-- "0..*" ReportContext
+  ReportContext *-- "1" ReportState : delegates transitions
+  ReportContext --> SetlistSnapshot
+  ReportContext --> AnalysisReport
+  ReportState <|.. QueuedState
+  ReportState <|.. ProcessingState
+  ReportState <|.. CompletedState
+  ReportState <|.. FailedState
+  note right of ReportState
+    Queued -> Processing or terminal
+    Processing -> terminal
+    Terminal states ignore late events.
+    Context synchronizes each transition.
+  end note
+}
+
+package worker {
+  class AnalysisRequestConsumer <<Command: Invoker>>
+  class AnalyzeSetlistCommand <<Command: ConcreteCommand>> {
+    request : AnalysisRequested
+    +execute() : AnalysisReport
+  }
+  class EventPublisher
+  AnalysisRequestConsumer ..> AnalyzeSetlistCommand : creates / invokes
+  AnalysisRequestConsumer --> EventPublisher : Started / terminal; confirm before ack
+  AnalyzeSetlistCommand --> AnalysisRequested : immutable work
+}
+
+package analysis {
+  class SetlistAnalysisFacade <<Facade; Command: Receiver>> {
+    +analyze(snapshot) : AnalysisReport
+  }
+  interface CutSelectionStrategy <<Strategy>> {
+    +select(snapshot, resolutions) : CutSelection
+  }
+  class ExhaustiveCutSelectionStrategy <<Strategy: ConcreteStrategy>>
+  class CutSelection <<value>> {
+    outcome
+    removalEntryIds
+    resultingRuntimeMs
+  }
+  AnalyzeSetlistCommand --> SetlistAnalysisFacade : receiver
+  SetlistAnalysisFacade --> CutSelectionStrategy
+  CutSelectionStrategy <|.. ExhaustiveCutSelectionStrategy
+  CutSelectionStrategy ..> CutSelection
+  SetlistAnalysisFacade ..> ReportBuilder : constructs validated report
+}
+
+package musicbrainz {
+  class CatalogResolution <<value>> {
+    status
+    durationMs : Long
+    reason
+  }
+  interface TrackCatalog <<Adapter: Target; Proxy: Subject>> {
+    +resolve(title, artist) : CatalogResolution
+  }
+  class MusicBrainzAdapter <<Adapter; Proxy: RealSubject>> {
+    +resolve(title, artist) : CatalogResolution
+  }
+  class CachingTrackCatalogProxy <<Proxy>> {
+    successfulCache : LRU max 100
+    +resolve(title, artist) : CatalogResolution
+  }
+  class "MusicBrainz HTTP API" as ExternalAPI <<external adaptee>>
+  TrackCatalog <|.. MusicBrainzAdapter
+  TrackCatalog <|.. CachingTrackCatalogProxy
+  TrackCatalog ..> CatalogResolution : returns
+  CachingTrackCatalogProxy --> "1" TrackCatalog : delegate (adapter at runtime)
+  MusicBrainzAdapter --> ExternalAPI : HTTP/JSON; global spacing / timeouts
+  SetlistAnalysisFacade --> TrackCatalog : injected proxy
+  note bottom of TrackCatalog
+    Catalog resolution has no entry identity.
+    Facade attaches the originating entryId
+    when constructing per-entry resolutions.
+  end note
+}
+
+note bottom of AnalysisRequestConsumer
+  REST and worker run in separate JVMs.
+  Requests/events cross RabbitMQ as JSON.
+  No Java object calls cross that boundary.
+end note
+@enduml
