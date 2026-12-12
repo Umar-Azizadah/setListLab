@@ -2,7 +2,7 @@
 
 ## Status and boundaries
 
-Overall scope, architecture, analysis rules, seven patterns, and the simplifications below are approved. This is CS3560 Part 2, a separate application and repository from BytePets. **Checkpoints 2 and 3 are complete; stop before checkpoint 4 until explicitly requested.** The supplied design specifications are the reviewed baseline and settle the provisional details below. The Java 25 scaffold has been built and startup-verified; feature implementation has not begun. Actual evidence is in [testing.md](testing.md).
+Overall scope, architecture, analysis rules, seven patterns, and the simplifications below are approved. This is CS3560 Part 2, a separate application and repository from BytePets. **Checkpoints 2–4 are complete; stop before checkpoint 5 until explicitly requested.** The supplied design specifications are the reviewed baseline and settle the provisional details below. The Java 25 scaffold, analysis core, and MusicBrainz boundary are implemented; the distributed feature flow and UI remain pending. Actual evidence is in [testing.md](testing.md).
 
 ## Assignment requirements and evidence
 
@@ -148,7 +148,7 @@ Create later documents only when their checkpoint is requested. Checkpoint 3 add
 
 Use JUnit 5 for exact cut rules, locks, ties, equality boundaries, partial data, cache bounds/hits, report invariants, and state transitions. Use small HTTP fixtures/fakes for matching, missing lengths and timeout/error mapping; ordinary tests must not depend on public service availability. Verify real MusicBrainz access separately.
 
-Acceptance evidence must cover: worker stopped → submit once → Queued → start worker → same report completes; fit/no cuts; illustrative 15:10 → remove unlocked 2:50 → 12:20 under 13:00; fewest-cuts priority and closest-runtime tie; locked infeasibility; ambiguous/missing data with no cuts; order-preserving Apply; stale-report protection; and clear broker/API failure. Verify the actual REST → broker → worker → broker → REST flow, correlation and acknowledgements. Keep fixtures distinct from live evidence. Record actual results only after execution. Checkpoint 3 verifies build/startup only; feature tests and acceptance checks remain pending.
+Acceptance evidence must cover: worker stopped → submit once → Queued → start worker → same report completes; fit/no cuts; illustrative 15:10 → remove unlocked 2:50 → 12:20 under 13:00; fewest-cuts priority and closest-runtime tie; locked infeasibility; ambiguous/missing data with no cuts; order-preserving Apply; stale-report protection; and clear broker/API failure. Verify the actual REST → broker → worker → broker → REST flow, correlation and acknowledgements. Keep fixtures distinct from live evidence. Record actual results only after execution. Checkpoint 4 verifies the core/boundary with deterministic tests and a separate real API smoke test; distributed and UI acceptance checks remain pending.
 
 ## Seven checkpoints and Git strategy
 

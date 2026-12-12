@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-Checkpoints 2 and 3 are complete: the supplied design specifications were reviewed and the Java 25/two-process Maven scaffold was built and startup-verified. STOP before checkpoint 4 in `docs/PART2_PLAN.md` until explicitly requested. Do not implement analysis, MusicBrainz, business endpoints, message consumers, or the UI yet. See `docs/testing.md` for actual verification and limitations.
+Checkpoints 2–4 are complete: reviewed specifications, Java 25/two-process scaffold, analysis core, and MusicBrainz boundary. Deterministic tests, a separate real API smoke test, and worker wiring startup passed. STOP before checkpoint 5 in `docs/PART2_PLAN.md` until explicitly requested. Do not implement business REST endpoints, message consumers, report lifecycle storage, Command/State integration, or the UI yet. See `docs/testing.md` for actual verification and limitations.
 
 ## Scope and authority
 

@@ -231,3 +231,27 @@ Actual request (whitespace normalized):
 Proceed with Checkpoint 2 of PART2_PLAN.md.
 I have added supplied design specifications, including the requirements, use cases, acceptance criteria, architecture, UI design, and three UML diagrams. Proceed with Checkpoint 3 of PART2_PLAN.md. Follow the approved design specifications and AGENTS.md. Use Java 25 and compatible dependencies. Stop after completing Checkpoint 3.
 ````
+
+## 4. Analysis core and MusicBrainz boundary
+
+Purpose: complete only Checkpoint 4 against the reviewed design baseline.
+
+Significant outcome: implemented immutable input/resolution contracts, exact cut Strategy, report Builder, analysis Facade, HTTP/JSON Adapter, bounded successful-lookup Proxy and worker wiring. Final Java 25 clean verification passed 66 deterministic tests with one live test intentionally skipped; a separately enabled live test passed and returned unresolved ambiguity without selecting a duration. Worker wiring startup also passed. Actual commands, observations and limitations are in `docs/testing.md`; pattern implementation evidence is in `docs/patterns.md`. No business REST/broker/UI features, formal refactoring, commits or tags were performed. Work stops before Checkpoint 5.
+
+Actual request:
+
+````text
+Proceed with Checkpoint 4 of PART2_PLAN.md. Stop after completing Checkpoint 4.
+````
+
+## 5. Terminal-clear request during Checkpoint 4
+
+Purpose: clear the terminal display; it did not cancel or replace the active Checkpoint 4 request.
+
+Significant outcome: attempted PowerShell Clear-Host. The command runner has no interactive console handle, so clearing the display was unavailable; this was explained in chat. Checkpoint 4 work continued.
+
+Actual request:
+
+````text
+cls
+````

@@ -1,6 +1,6 @@
 # Verification record
 
-These are actual Checkpoint 2/3 results, recorded December 11, 2026 (America/Los_Angeles). They do not establish feature acceptance or a working analysis application.
+These are actual verification results. Checkpoints 2/3 were recorded December 11, 2026; Checkpoint 4 was recorded December 12, 2026 (America/Los_Angeles). They do not establish complete distributed/UI acceptance.
 
 ## Checkpoint 2 — supplied specification review
 
@@ -48,6 +48,50 @@ docker compose ps
 docker compose exec -T rabbitmq rabbitmqctl list_queues name durable auto_delete arguments consumers
 ```
 
+## Checkpoint 4 — deterministic core and HTTP boundary
+
+Implemented immutable snapshots/resolutions, exact subset Strategy, validating report Builder, analysis Facade, MusicBrainz Adapter, bounded successful-lookup Proxy and worker dependency wiring. The supplied UML remains the target logical design; no responsibilities or substantive design decisions changed.
+
+Ran the same cache-isolated `clean verify -B -ntp` command shown above against the final source on Java 25. Result: **BUILD SUCCESS**, both classified JARs packaged; **66 deterministic tests passed, 0 failures/errors, 1 opt-in live test skipped** (67 total discovered). Ordinary tests need neither RabbitMQ nor public API access. Local HTTP fixtures use the actual Java HTTP client and a JDK HTTP server, not prerecorded claims of live calls.
+
+| Test class | Passed cases | Essential evidence |
+| --- | --- | --- |
+| ExhaustiveCutSelectionStrategyTest | 14 | Fit/exact/±1ms, illustrative 15:10 → 12:20, fewest cuts before closeness, closest fit, single/multiple ties including lexical-versus-mask ordering, locked infeasibility, empty retained set, rejected incomplete/misordered/overflow inputs |
+| SetlistAnalysisFacadeTest | 7 | Full workflow with fixtures, separate entry IDs for cached duplicate songs, partial runtime without strategy calls, total outage versus valid no-match, safe partial data on unexpected error and arithmetic overflow |
+| AnalysisReportTest | 8 | Derived/declared totals, serialization, immutable output, entry coverage/order, invalid outcomes, unresolved cuts and locked/foreign/repeated/unsorted removals |
+| SetlistSnapshotTest | 2 | Count/time/name/identity bounds, defensive copies, duplicate songs and Unicode code-point limits |
+| CachingTrackCatalogProxyTest | 4 | NFC/case/Unicode whitespace, version/accent preservation, structured keys, 100-entry LRU, no unresolved-result caching |
+| MusicBrainzAdapterTest | 31 | Actual local HTTP: escaping/encoding/headers, exact normalized credit matching, joined artists, duplicate MBIDs, ambiguity regardless of missing length, incomplete/malformed responses, invalid lengths, no retry on unsuccessful responses, five-second timeout, interruption and pacing after failure |
+
+The limiter test checks at least 1.1 seconds directly between limiter permissions and verifies spacing across failed HTTP calls. Fixture-arrival assertions allow a small transport scheduling margin. Production uses one shared worker limiter, with no configurable bypass; zero-spacing fixture construction is package-private. No additional test/runtime dependencies were added.
+
+This supplies core evidence for AC-04–12, AC-19, and the implemented portions of AC-20; domain portions of AC-01/02 are tested. It does not claim UI Apply, REST wire validation, Command/State or distributed acceptance checks have passed.
+
+The first attempt compiled successfully but could not download the JUnit provider under sandbox network restrictions. After dependency download access, tests passed. Review added trailing-token/offset/count consistency checks for malformed external responses and corresponding tests; the final clean build above includes these changes. These are initial implementation corrections, not formal refactoring evidence.
+
+## Checkpoint 4 — actual MusicBrainz smoke
+
+Ran separately against the final adapter:
+
+```powershell
+$env:MAVEN_USER_HOME = Join-Path (Get-Location) '.cache/maven-home'
+$env:MUSICBRAINZ_LIVE_TEST = 'true'
+$env:MUSICBRAINZ_CONTACT = 'https://github.com/Umar-Azizadah/setListLab'
+.\mvnw.cmd '-Dmaven.repo.local=.cache/maven-repository' '-Dtest=MusicBrainzLiveTest' test -B -ntp
+```
+
+Result: **BUILD SUCCESS; 1 live test passed, 0 failures/errors/skips**. The production adapter made the public recording search for **The District Sleeps Alone Tonight — The Postal Service**, identifying itself as `SetlistLab/0.1 (https://github.com/Umar-Azizadah/setListLab)` with JSON requests and production timeouts/limiter. It retrieved and parsed the response as:
+
+```text
+CatalogResolution[status=UNRESOLVED, durationMs=null, reason=AMBIGUOUS]
+```
+
+This is real API retrieval/matching evidence (AC-23), not a claim that a unique recording or live duration was found. The adapter correctly chose no arbitrary duration. Fixture duration tests remain separate. The opt-in assertion rejects LOOKUP_UNAVAILABLE; valid missing/ambiguous metadata is an expected public-API result.
+
+## Checkpoint 4 — packaged worker wiring
+
+Launched the final packaged worker with the existing local broker credential environment, without starting RabbitMQ. It initialized the new analysis configuration and its adapter/proxy/facade beans under the worker profile, remained alive, and owned no TCP listening sockets. Startup makes no MusicBrainz request; the live test above is separate. The verification process was stopped afterward; local logs are ignored under `.cache/`.
+
 ## Remaining verification
 
-No feature implementations, business endpoints, message consumers, analysis tests, browser checks, public MusicBrainz calls, or end-to-end report flow exist yet. Publisher-confirm/manual-ack settings are configured, but their delivery behavior has not been exercised. The full stopped-worker report demonstration and all feature acceptance criteria remain pending later checkpoints. Checkpoint 4 must be explicitly requested. No Git commits or tags were created.
+Business REST endpoints, message consumers, report lifecycle storage, Command/State integration, browser checks and end-to-end report flow remain for Checkpoint 5. Publisher-confirm/manual-ack settings are configured, but their delivery behavior has not been exercised. The full stopped-worker report demonstration and distributed/UI acceptance criteria remain pending. Stop before Checkpoint 5 until explicitly requested. No Git commits, tags or formal refactoring were performed.

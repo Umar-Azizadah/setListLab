@@ -1,6 +1,6 @@
 # Architecture and contracts
 
-Reviewed Checkpoint 2 specification under the [approved plan](PART2_PLAN.md). Concrete bounds and field names below settle the plan's proposed details. [Class](uml/class.puml), [Sequence](uml/sequence.puml), and [Component](uml/component.puml) diagrams describe the full target design; only startup/configuration is implemented at Checkpoint 3. Actual evidence is in [testing](testing.md).
+Reviewed Checkpoint 2 specification under the [approved plan](PART2_PLAN.md). Concrete bounds and field names below settle the plan's proposed details. [Class](uml/class.puml), [Sequence](uml/sequence.puml), and [Component](uml/component.puml) diagrams describe the full target design. Checkpoint 4 implements the analysis core and MusicBrainz boundary; REST business endpoints, lifecycle storage, broker consumers and UI remain for Checkpoint 5. Actual evidence is in [testing](testing.md).
 
 ## Processes and ownership
 
@@ -110,4 +110,4 @@ Each operational lookup failure leaves that entry unavailable; continue resolvin
 | Builder  | Facade uses `AnalysisReport.Builder` to validate and construct immutable AnalysisReport                                                                        |
 | Facade   | `SetlistAnalysisFacade` coordinates catalog, strategy and Builder; parsing, caching and subset logic stay in their participants                                |
 
-No additional pattern interfaces or algorithms are required. The concrete command needs no artificial command hierarchy. `patterns.md`, implementation links and actual test evidence belong to later checkpoints.
+No additional pattern interfaces or algorithms are required. The concrete command needs no artificial command hierarchy. [Pattern evidence](patterns.md) distinguishes current implementations from pending Checkpoint 5 participants. `AnalysisException` carries safe failure code/message and a Builder-validated partial result from the facade to the future worker boundary; the worker will map it to AnalysisFailed rather than exposing its diagnostic cause. Helper value types, enums, normalization and request pacing support the existing logical Class diagram without changing its responsibilities.
