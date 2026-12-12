@@ -12,6 +12,7 @@ queue "RabbitMQ\nanalysis.requests" as Requests
 queue "RabbitMQ\nanalysis.events" as EventQueue
 box "Worker JVM (may initially be stopped)"
 participant "AnalysisRequestConsumer" as Worker
+participant "AnalysisJobProcessor" as Processor
 participant "AnalyzeSetlistCommand" as Command
 participant "SetlistAnalysisFacade" as Facade
 participant "CachingTrackCatalogProxy" as Cache
@@ -47,7 +48,8 @@ else valid input
     EventQueue -> Events : deliver Started (correlated reportId)
     Events -> Store : transition Queued -> Processing
     Events -> EventQueue : ack after recording
-    Worker -> Command : create immutable request command; execute()
+    Worker -> Processor : process(validated request)
+    Processor -> Command : create immutable request command; execute()
     Command -> Facade : analyze(snapshot)
     loop each entry
       Facade -> Cache : resolve(title, artist)
@@ -73,7 +75,9 @@ else valid input
     Facade -> Builder : construct consistent immutable result
     Builder --> Facade : AnalysisReport
     Facade --> Command : result (or operational failure)
-    Command --> Worker : result / safe error + partial information
+    Command --> Processor : result / analysis exception + partial information
+    Processor -> Processor : map outcome to Completed / Failed event
+    Processor --> Worker : terminal event value (no broker operations)
     Worker -> EventQueue : AnalysisCompleted or AnalysisFailed
     alt terminal publication confirmed
       EventQueue --> Worker : confirm

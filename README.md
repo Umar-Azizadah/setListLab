@@ -2,7 +2,7 @@
 
 CS3560 Part 2: a distributed concert setlist planner, separate from BytePets.
 
-Current implementation: complete initial application, Checkpoint 5. One Maven project packages independent REST and worker JVMs. Open the browser to edit 3–5 tracks, lock/reorder entries, submit an asynchronous report, and optionally apply its suggested cuts. See the [architecture and contracts](docs/architecture.md), [seven pattern implementations](docs/patterns.md), and [actual verification](docs/testing.md).
+Current implementation: Checkpoint 6 complete, with the two approved refactorings and unchanged functionality. One Maven project packages independent REST and worker JVMs. Open the browser to edit 3–5 tracks, lock/reorder entries, submit an asynchronous report, and optionally apply its suggested cuts. See the [architecture and contracts](docs/architecture.md), [seven pattern implementations](docs/patterns.md), [initial verification](docs/testing.md), and [before/after regression evidence](docs/refactoring.md).
 
 ## Prerequisites and build
 
@@ -53,7 +53,7 @@ $env:RABBITMQ_PASSWORD = 'your-local-password'
 java -jar target/setlist-lab-0.1.0-SNAPSHOT-worker.jar
 ```
 
-The worker has no HTTP listener. It consumes requests, publishes Started, executes an analysis Command through the facade, and publishes Completed/Failed before acknowledging work. Track resolution uses the bounded proxy and identified/rate-limited MusicBrainz adapter. Neither process launches the other. In IntelliJ, run `com.setlistlab.rest.RestApplication` or `com.setlistlab.worker.WorkerApplication` with the same environment variables.
+The worker has no HTTP listener. Its consumer publishes Started, delegates Command execution/outcome mapping to AnalysisJobProcessor, and publishes Completed/Failed before acknowledging work. The Command still calls the Facade; track resolution uses the bounded proxy and identified/rate-limited MusicBrainz adapter. Neither process launches the other. In IntelliJ, run `com.setlistlab.rest.RestApplication` or `com.setlistlab.worker.WorkerApplication` with the same environment variables.
 
 Use Ctrl+C in each terminal to stop its process. Stop the broker with `docker compose down`; this preserves its data volume. Reports are in memory: restarting REST loses all report records. A failed consumer connection stops rather than automatically recovering; restart the affected process deliberately when the broker is available. A disconnected event consumer can leave reports waiting, so watch process logs during the local demonstration. No exactly-once or REST restart recovery is promised.
 
@@ -113,4 +113,4 @@ Do not run these against a virtual host containing work you want to keep. No app
 
 The supplied [requirements](docs/requirements.md), [use cases](docs/use-cases.md), [acceptance criteria](docs/acceptance-criteria.md), [architecture](docs/architecture.md), [UI design](docs/ui-design.md), and [Class, Sequence and Component diagrams](docs/uml/) govern this implementation. The actual prompt log is in [docs/ai/prompts.md](docs/ai/prompts.md).
 
-Checkpoint 5 preserves the verified initial implementation with `part2-initial`. Stop here for the user's review and selection of refactoring work. Checkpoint 6 does not begin automatically. `part2-final`, final submission review and video preparation remain later work; no source or tags are pushed automatically.
+`part2-initial` still preserves the verified initial implementation. Checkpoint 6 implements only the two approved refactorings; their regressions and UML changes are recorded in `docs/refactoring.md`. Stop before Checkpoint 7 until explicitly requested. `part2-final`, final submission review and video preparation remain later work; no source or tags are pushed automatically.

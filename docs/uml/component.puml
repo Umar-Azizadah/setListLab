@@ -16,7 +16,8 @@ node "Local RabbitMQ" {
   queue "analysis.events\ndurable" as Events
 }
 node "Worker JVM (no web server)\nWorkerApplication" {
-  component "Request consumer\nCommand invoker; prefetch 1" as Worker
+  component "Request consumer\nDelivery / publish / ack; prefetch 1" as Worker
+  component "AnalysisJobProcessor\nCommand invoker + outcome mapping" as Processor
   component "AnalyzeSetlistCommand" as Command
   component "SetlistAnalysisFacade\nStrategy + Report Builder" as Analysis
   component "CachingTrackCatalogProxy\nIn-memory LRU: 100 successes" as Cache
@@ -30,7 +31,9 @@ API --> Reports : create / read report
 API --> Publisher : publish immutable snapshot
 Publisher --> Requests : AMQP JSON AnalysisRequested\ndefault exchange; queue routing key
 Requests --> Worker : AMQP delivery / manual ack
-Worker --> Command : invoke
+Worker --> Processor : process validated request
+Processor --> Command : invoke
+Processor --> Worker : terminal event value
 Command --> Analysis : analyze snapshot
 Analysis --> Cache : TrackCatalog
 Cache --> Adapter : delegate misses

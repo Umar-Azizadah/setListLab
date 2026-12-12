@@ -269,3 +269,18 @@ Actual request:
 ````text
 Proceed with Checkpoint 5 of PART2_PLAN.md. Follow the approved design specifications and AGENTS.md. Stop after completing Checkpoint 5, and do not begin formal refactoring.
 ````
+
+## 7. Implement the two approved Checkpoint 6 refactorings
+
+Purpose: implement only the approved message-handling/outcome-mapping extraction and private Builder validation extraction, with real before/after evidence and regressions.
+
+Significant outcome: added one concrete AnalysisJobProcessor, delegated execution/mapping from the consumer, and split the existing Builder branches into two private methods without changing contracts or validation order. Added characterization cases and passed 71 focused tests against the initial production code; the same 71 passed after refactoring, with the processor outcome assertions now requiring no AMQP scaffolding. Full Java 25 clean verification passed 111 deterministic cases with three opt-in cases skipped; the actual two-JVM RabbitMQ acceptance test passed separately, including unconfirmed terminal publication without acknowledgement. Updated only the affected UML portions and documentation; all three PlantUML sources passed syntax checks. Detailed evidence is in `docs/refactoring.md`. Preserved `part2-initial`; no new commit, push or `part2-final` was created. Work stops before Checkpoint 7.
+
+Actual request:
+
+````text
+Proceed with Checkpoint 6 of PART2_PLAN.md.
+I have added both refactorings in docs/refactoring.md. Implement both approved changes while preserving all seven design patterns, existing functionality, distributed architecture, and API/message contracts.
+Run the required regression tests, update affected UML diagrams and documentation, and record actual before-and-after implementation evidence, maintainability benefits, and test results in docs/refactoring.md.
+Preserve part2-initial, record the actual prompts, avoid unnecessary changes, and stop after completing Checkpoint 6.
+````

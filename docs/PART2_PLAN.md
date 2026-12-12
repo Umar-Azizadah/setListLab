@@ -2,7 +2,7 @@
 
 ## Status and boundaries
 
-Overall scope, architecture, analysis rules, seven patterns, and the simplifications below are approved. This is CS3560 Part 2, a separate application and repository from BytePets. **Checkpoints 2–5 are complete; stop for the user's review before Checkpoint 6.** The supplied design specifications remain the baseline. The initial Java 25 distributed application and UI are implemented and verified; `part2-initial` preserves that version. Formal refactoring, `part2-final`, and final video/submission work remain pending. Actual evidence is in [testing.md](testing.md).
+Overall scope, architecture, analysis rules, seven patterns, and the simplifications below are approved. This is CS3560 Part 2, a separate application and repository from BytePets. **Checkpoints 2–6 are complete; stop before Checkpoint 7 until explicitly requested.** The supplied behavior/contracts remain the baseline. Both approved internal refactorings and their affected UML updates are complete, with actual before/after and regression evidence in [refactoring.md](refactoring.md). `part2-initial` preserves the initial version unchanged. `part2-final` and final video/submission work remain pending; initial verification remains in [testing.md](testing.md).
 
 ## Assignment requirements and evidence
 

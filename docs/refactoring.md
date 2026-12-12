@@ -1,15 +1,12 @@
-## Findings and recommended scope
+# Checkpoint 6 — approved refactoring evidence
 
-| Submitted objective                           | Existing implementation                                                                                                                                                                            | Remaining opportunity                                                                                                                                                                  |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Separate message handling and analysis        | Consumer already delegates calculations through Command → Facade → catalog/Strategy/Builder. Connection management and confirmed publishing are already separate.                                  | R1: isolate the worker's terminal-outcome/error mapping from AMQP delivery handling. No algorithms need moving out of the consumer.                                                    |
-| Centralize report construction and validation | Already achieved structurally: AnalysisReport has a private constructor, with one constructor call inside Builder.build(). Facade completion/failure paths and wire decoding all use that Builder. | R2: improve the cohesion of the existing central validator by extracting its cut and non-cut validation branches into private methods. Do not introduce a second factory or validator. |
+Both approved changes are implemented. Review baseline: `4769f18890ca8de58d8eda82f7ca3006b8e3b97e` (approved proposal documentation). Its application code matched the preserved `part2-initial` commit `5afeab0274e2cbad29c4d77e23a568dddd990749` before these edits. After-state: the current working tree, with no new commit or tag created. Regression results below were actually executed December 12, 2026 (America/Los_Angeles).
 
-Recommend only R1 and R2, individually approvable. The initial design is already substantially separated; neither proposal should be described as introducing Command, Facade or Builder after generation.
+The original design already separated analysis through Command/Facade and centralized construction through Builder. These changes refine those responsibilities; they do not introduce those patterns after generation.
 
 ## R1 — separate execution/outcome mapping from delivery handling
 
-**Actual code.** [AnalysisRequestConsumer](../src/main/java/com/setlistlab/worker/AnalysisRequestConsumer.java), baseline lines 21–26 and `handle()` lines 32–59, depends directly on SetlistAnalysisFacade. Its delivery callback validates JSON/correlation, handles malformed requests, publishes Started, constructs/invokes the Command, translates analysis exceptions into terminal events, publishes the result, and acknowledges delivery. The remaining execution/mapping block is lines 47–55:
+**Before.** [AnalysisRequestConsumer](../src/main/java/com/setlistlab/worker/AnalysisRequestConsumer.java), at `part2-initial` lines 21–26 and 32–59, held SetlistAnalysisFacade and combined AMQP decoding, malformed-request handling, publication/acknowledgement, Command invocation and analysis exception mapping. The mapping block at initial lines 47–55 was:
 
 ```java
 AnalysisEvent terminal;
@@ -23,54 +20,87 @@ try {
 }
 ```
 
-This is a modest responsibility/coupling issue, not a large-method crisis: the entire callback is 28 lines. Its analysis exception vocabulary and Command creation are nevertheless interleaved with broker operations, and its constructor requires the Facade even when testing only delivery behavior.
+**After.** New [AnalysisJobProcessor.process()](../src/main/java/com/setlistlab/worker/AnalysisJobProcessor.java) (line 15) holds the Facade, constructs/invokes AnalyzeSetlistCommand and returns the same Completed/Failed event values. It preserves both catch branches and safe error/partial-result mapping. It has no Channel, Delivery, codec, publisher or connection dependency. The consumer's constructor now takes the processor instead of the Facade; `handle()` retains this actual protocol sequence:
 
-**Proposed change.** Extract that block into one concrete worker-side `AnalysisJobProcessor.process(AnalysisRequested)` method returning a Completed or Failed AnalysisEvent. The processor holds the Facade, constructs/invokes AnalyzeSetlistCommand, and preserves the current exception-to-event mapping. It has no Channel, Delivery, WireCodec, publisher, acknowledgement, or connection dependency. It returns an event value; it never sends one.
+```java
+publisher.publish(AnalysisEvent.started(request.reportId()));
+AnalysisEvent terminal = processor.process(request);
+publisher.publish(terminal);
+channel.basicAck(tag,false);
+```
 
-AnalysisRequestConsumer then depends on the processor rather than directly on the Facade/AnalysisException. It retains this explicit protocol order: decode/validate → publish and confirm Started → process request → publish and confirm terminal event → ack. Keep malformed-message recovery/rejection in the consumer. Keep publisher exceptions outside the processor's analysis catch blocks so broker failure still stops the manual consumer without acknowledging work.
+The callback is now 20 lines rather than 28. More importantly, outcome mapping can be exercised directly without RabbitTemplate, Channel proxies or delivery serialization. AnalysisJobProcessorTest's three assertions-based scenarios first passed through the old consumer; afterward the same assertions target the processor and its AMQP scaffolding was removed. AnalyzeSetlistCommand.execute(), the Facade, publishers and malformed-message rules are unchanged. Publisher exceptions remain outside the analysis catches, so failed publication still stops the manual consumer without ack/reject of unconfirmed work.
 
-**Affected code.** Add `worker/AnalysisJobProcessor.java`; update AnalysisRequestConsumer's constructor/field and `handle()` delegation; update AnalysisRequestConsumerTest and add focused AnalysisJobProcessorTest cases. The existing worker package scan can discover a concrete component; no new interface, command factory, abstract consumer hierarchy or dependency is warranted. AnalyzeSetlistCommand.execute(), SetlistAnalysisFacade and EventPublisher behavior remain unchanged.
-
-**Benefit and tradeoff.** Analysis outcome/error mapping becomes testable without AMQP objects, and delivery tests can concentrate on validation, publication and acknowledgement. Changes to semantic failure mapping no longer require editing the transport callback. Cost: one small class and one delegation. There is no claimed algorithmic or performance improvement, and the processor still intentionally uses the existing request/event value contracts. Do not extract more layers from this nine-line block.
-
-**Required regressions.** Preserve the existing consumer success-order and unconfirmed-terminal tests. Add outcome-mapping cases for successful reports, LOOKUP_OUTAGE with its partial result, and unexpected analysis failure with safe ANALYSIS_ERROR information. Verify the report ID and partial object survive mapping and no diagnostic cause is serialized. Add focused consumer cases for unconfirmed Started, confirmed Failed before ack, and malformed requests with/without a recoverable ID; failure publication must confirm before reject, and unconfirmed failure publication must neither ack nor reject before the connection is stopped. Rerun the actual broker test's stopped-worker and unroutable-terminal scenarios.
-
-**Specification impact if approved.** Command remains the concrete command and Facade remains its receiver; the new processor becomes the direct invoker. Update that participant/edge in Class and Sequence diagrams and the Component diagram's current “Request consumer / Command invoker” label as needed. Update the corresponding architecture/pattern descriptions only. Process boundaries, ownership, message contracts and acceptance behavior remain unchanged. No diagrams are changed by this review.
+**Benefit and cost.** Transport code no longer depends directly on Facade/AnalysisException or owns semantic outcome mapping. The tradeoff is one small concrete component and one delegation, with no new interface, factory, consumer hierarchy, pattern or dependency. There is no performance claim.
 
 ## R2 — clarify the existing centralized Builder validation
 
-**Actual code.** [AnalysisReport.Builder.build()](../src/main/java/com/setlistlab/contracts/AnalysisReport.java), baseline lines 60–109, combines five concerns in 50 lines: ordered entry coverage, checked runtime/locked-runtime accumulation, declared wire-total/completeness checks, report-type/outcome consistency, and cut/non-cut validation. The cut branch at lines 78–95 checks completeness, duplicates, locks, removal identity/order and retained runtime; the non-cut branch at lines 97–106 rejects suggestions and checks Fits/Unresolved/Infeasible outcomes.
+**Before.** [AnalysisReport.Builder.build()](../src/main/java/com/setlistlab/contracts/AnalysisReport.java), initial lines 60–109, combined entry coverage, checked accumulation, declared wire-total/completeness checks, report-type consistency and both cut/non-cut rule sets in 50 lines. AnalysisReport already had a private constructor and only one production construction call, inside build(). Facade and WireCodec already used that Builder.
 
-The private AnalysisReport constructor is at line 21; its only production call is line 108. [SetlistAnalysisFacade.analyze()/partial()](../src/main/java/com/setlistlab/analysis/SetlistAnalysisFacade.java) use the Builder at lines 37–43 and 58, and [WireCodec.readReport()](../src/main/java/com/setlistlab/messaging/WireCodec.java) reconstructs incoming results through it. There is no remaining scattered construction path to centralize. The closest worthwhile improvement is making this existing central authority easier to inspect and change safely.
+**After.** build() remains the construction authority and is now 24 lines. Entry coverage, Math.addExact accumulation, declared-total/completeness checks and the partial-failure/outcome guard remain in their original order. The two existing branches were moved to private methods in the same Builder:
 
-**Proposed change.** Extract two private Builder methods, with names such as `validateCutSuggestion(long total, boolean complete)` and `validateNonCutOutcome(long total, long lockedTotal, boolean complete)`. Keep entry coverage/accumulation, declared-total/completeness checks and the partial-failure/outcome guard in build(), before delegation. Keep the final private-constructor call in build(). Move the existing branches without changing their predicates, checked arithmetic, order of checks or exception behavior.
+- `validateCutSuggestion(long total, boolean complete)` at line 85: complete/over-limit input, nonempty unique removals, unlocked/known IDs in original order, checked removal arithmetic and exact fitting retained runtime.
+- `validateNonCutOutcome(long total, long lockedTotal, boolean complete)` at line 106: no suggestion fields for non-cut/failed outcomes; the existing Fits, Unresolved and strictly-exceeded locked-runtime predicates.
 
-**Affected code.** AnalysisReport.Builder.build() and two private helpers in the same file; focused additions to AnalysisReportTest if needed. No public Builder signature, product field, JSON contract or caller changes are required. No new ReportFactory, validator service, shared mutable accumulator or additional design pattern is proposed.
+The final `new AnalysisReport(this, total, complete)` is still in build(), now line 82. No predicates, arithmetic, exception messages/order, product fields, public Builder methods or callers were changed. There is no ReportFactory or second validator.
 
-**Benefit.** build() reads as ordered construction/validation phases, while the two mutually exclusive rule sets have explicit names and stay in the Builder. This improves reviewability of outcome-specific rules without duplicating or weakening validation. The improvement is cohesion/readability, not a claim that centralized construction was previously missing. Private helper extraction alone does not require regenerating the UML.
+**Benefit.** The construction method exposes the validation phases, while the two mutually exclusive rule sets have names and remain centralized inside Builder. This improves reviewability without claiming that construction was previously scattered. The Facade's incremental overflow guard and Strategy/wire checks remain separate because they protect different boundaries and safe partial-failure handling.
 
-**Required regressions.** Retain all current AnalysisReportTest cases: immutable/serialized fields, missing/misordered/repeated entries, wrong totals/completeness, locked/foreign/repeated/unsorted removals, unresolved cuts, false outcomes and failure-partial rules. Add targeted characterization where current coverage is indirect: mathematically consistent retained runtime that still exceeds the limit; no suggestion fields for non-cut/failed outcomes; strict locked-runtime equality versus infeasibility; checked-sum overflow. Rerun WireCodecTest to prove incoming totals are still revalidated and the serialized product is unchanged. Retain Facade outage/partial/overflow and exact Strategy regressions.
+## Actual change references
 
-## Checks that should remain separate
+Only three production files changed: the two existing files above and the new processor. These commands recover the immutable before-code and actual tracked diff; the new processor is linked above and is a new working-tree file, so an ordinary unstaged diff alone does not include it:
 
-- Do not “move analysis out of the consumer” by reintroducing work already done: lookup, runtime selection and cut optimization already belong to the Adapter/Proxy, Facade and Strategy. REST's ReportEventConsumer applies report lifecycle events; it must not acquire worker analysis responsibilities.
-- Do not merge the two consumers into a generic superclass. ManualMessageConsumer already centralizes connection/prefetch/stop behavior, while the consumers have different rejection, publication and data-ownership obligations.
-- WireCodec's JSON shape/token/correlation checks and its Builder revalidation serve different purposes. Keep strict wire checks and never deserialize reports through a path that bypasses the Builder.
-- The Facade's `knownTotal = Math.addExact(...)` looks like repeated arithmetic, but it detects overflow **before** appending an unsafe resolution, allowing the existing failure path to preserve safe partial data. Removing it as “duplicate Builder validation” could cause partial-report construction to overflow too. Keep this guard and its existing regression.
-- Strategy input checks and Builder checks also serve different boundaries: the former protects optimization; the latter validates final products, including received messages. Do not combine them in this small refactoring. Similar CatalogResolution/TrackResolution field checks are not evidence that full reports are built in multiple places.
+```powershell
+git show part2-initial:src/main/java/com/setlistlab/worker/AnalysisRequestConsumer.java
+git show part2-initial:src/main/java/com/setlistlab/contracts/AnalysisReport.java
+git diff part2-initial -- src/main/java/com/setlistlab/worker/AnalysisRequestConsumer.java src/main/java/com/setlistlab/contracts/AnalysisReport.java
+```
 
-## Regression and evidence workflow after approval
+After-source Git blob hashes (content identifiers, not claimed commits):
 
-Before changing code, add the targeted characterization cases needed for the approved proposal and run them against the initial behavior. Existing historical results are in [testing.md](testing.md); **no builds, tests or live API calls were run for this documentation-only review**.
+| File | `git hash-object` result |
+| --- | --- |
+| AnalysisJobProcessor.java | `206a3bb297bd629766375f792e5c140c1e129aad` |
+| AnalysisRequestConsumer.java | `7337279e213c5b3f9768d227e8bdb168b942b2d2` |
+| AnalysisReport.java | `fdca5260ed4439240c5f0774e1301c337b6761fb` |
 
-| Proposal                  | Focused suite after its changes                                                                                                                   |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R1                        | AnalysisJobProcessorTest (new), AnalysisRequestConsumerTest; retain SetlistAnalysisFacadeTest and ReportStateTest                                 |
-| R2                        | AnalysisReportTest, WireCodecTest, SetlistAnalysisFacadeTest, ExhaustiveCutSelectionStrategyTest                                                  |
-| Approved changes together | Maven `clean verify`, then opt-in DistributedFlowTest using the isolated-broker setup in [README](../README.md#real-distributed-acceptance-tests) |
+Tests changed only in AnalysisReportTest and AnalysisRequestConsumerTest, plus new AnalysisJobProcessorTest. State, Strategy, Facade, Adapter, Proxy, codecs, publishers, REST implementation, dependency/configuration files and frontend source are unchanged from `part2-initial`. In particular, no API or message field was added or removed.
 
-Use terminal Maven commands. Validate broker confirmation/acknowledgement ordering with the existing real two-JVM harness, including stopped-worker processing, malformed/duplicate events and the unroutable result queue. No frontend changes are proposed; compare report JSON and perform a brief Analyze/Apply/partial-report smoke check if integration output changes. Do not repeat a full responsive/accessibility review for unchanged UI. MusicBrainz itself is unchanged; a fresh public API run is not required to establish these internal refactorings, and any later live outage must be recorded honestly.
+## Actual regression results
 
-Preserve Adapter, Proxy, Command, State, Strategy, Builder and Facade; retain the two JVMs, two queues, report correlation/ownership, statuses, cache policy, API matching/timeouts/rate limiting and UI behavior. Preserve `part2-initial` unchanged. Approval of these proposals would authorize their implementation scope, not unrelated redesign or automatic `part2-final` creation.
+Characterization was added and executed **before production edits**. The new processor-named test initially exercised the existing consumer mapping; after extraction only its invocation helper/imports changed. This distinguishes verified before/after behavior from historical Checkpoint 5 results.
 
-Append actual changed commit references/diffs, the specific design benefit and real regression commands/results here.
+```powershell
+$env:MAVEN_USER_HOME = Join-Path (Get-Location) '.cache/maven-home'
+.\mvnw.cmd '-Dmaven.repo.local=.cache/maven-repository' '-Dtest=AnalysisRequestConsumerTest,AnalysisJobProcessorTest,AnalysisReportTest,SetlistAnalysisFacadeTest,ReportStateTest,WireCodecTest,ExhaustiveCutSelectionStrategyTest' test -B -ntp
+```
+
+| Execution | Actual result |
+| --- | --- |
+| Focused suite before production edits | BUILD SUCCESS; 71 passed, 0 failures/errors/skips |
+| Same focused suite after both refactorings | BUILD SUCCESS; 71 passed, 0 failures/errors/skips |
+| Full Java 25 `clean verify -B -ntp` with the same cache flag | BUILD SUCCESS; 111 deterministic cases passed, 0 failures/errors; 3 opt-in cases skipped (114 total); both executable JARs packaged |
+| Real RabbitMQ DistributedFlowTest after packaging | BUILD SUCCESS; 1 multi-scenario acceptance test passed in separate REST/worker JVMs |
+| Class, Sequence and Component PlantUML sources | All passed syntax validation with installed PlantUML MIT 1.2026.8 |
+
+Focused counts: Consumer 7, Processor 3, Builder 12, Facade 7, State 3, WireCodec 25, Strategy 14. Added cases protect unconfirmed Started (no analysis/ack), confirmed Failed before ack, recoverable/unrecoverable malformed requests, unconfirmed malformed-failure publication (no ack/reject), safe outcome/partial-data mapping, correctly calculated but over-budget retained runtime, prohibited non-cut suggestion fields, locked-runtime equality and checked overflow. Existing serialization/immutable-field, foreign/locked/repeated/unsorted ID, partial/outage and exact optimizer checks also passed.
+
+For the broker run, local credentials came from ignored `.env`; the isolated virtual host was `setlistlab-refactor-tests`:
+
+```powershell
+$env:RABBITMQ_VHOST = 'setlistlab-refactor-tests'
+$env:RUN_BROKER_TESTS = 'true'
+.\mvnw.cmd '-Dmaven.repo.local=.cache/maven-repository' '-Dtest=DistributedFlowTest' test -B -ntp
+```
+
+The existing harness verified Queued with worker stopped → same report completes after startup; persistent JSON/correlation; the 15:10 → 12:20 fixture; partial/outage/infeasible/tie/empty results; REST validation; duplicate/unknown/malformed events; and report loss after REST restart. Deleting only its test result queue made terminal publication unroutable: the refactored worker stopped its consumer without acknowledging, leaving the request ready for explicit restart. The synthetic test catalog remains test-only; no new claim of live MusicBrainz verification is made. Harness JVMs were stopped, and the disposable test virtual host and broker were cleaned up afterward, preserving demo-root data.
+
+Report serialization/validation and distributed results were unchanged, so a repeated browser/mobile or public-API run was unnecessary for these backend-only extractions. No UI source changed. The three skipped opt-in cases were DistributedFlowTest (run separately as above), MusicBrainzLiveTest and LiveDistributedFlowTest. Earlier live availability limitations remain recorded in [testing.md](testing.md); this refactoring did not modify API matching, rate limits, timeouts or retries.
+
+## UML, pattern and stopping-point evidence
+
+Class now assigns direct Command invocation to AnalysisJobProcessor; Sequence shows consumer → processor → Command → Facade, then a terminal event value back to the consumer; Component shows the processor within the same worker JVM. R2 changes private methods only, so no extra public Builder participant was added. Only those affected diagram portions and corresponding architecture/pattern descriptions were updated.
+
+All seven patterns remain: Adapter and Proxy resolve/cache metadata; Processor invokes the existing Command; REST State owns lifecycle transitions; Strategy selects cuts; Builder remains the sole construction/validation authority; Facade coordinates analysis. The two independently runnable processes, two queues, correlation, ownership, statuses, input/JSON contracts and UI behavior are preserved.
+
+Checkpoint 6 is complete. `part2-initial` still resolves to `5afeab0274e2cbad29c4d77e23a568dddd990749`. No commit, push, `part2-final`, final submission review or video work was performed. Stop before Checkpoint 7 until explicitly requested.

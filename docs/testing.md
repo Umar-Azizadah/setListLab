@@ -155,4 +155,8 @@ The delayed-response proxy is a Node built-in HTTP helper in `src/test/js/delaye
 
 AC-01/02: strict boundary/model tests plus REST/UI checks. AC-03: actual queued-start flow in two JVMs and browser. AC-04–12: core fixtures and distributed fit/cut/partial/infeasible cases. AC-13/14: UI model and browser identity/revision/delayed-poll checks. AC-15: confirm/return/nack/timeout unit checks and broker-stopped UI submission. AC-16–18: actual outage/duplicate/malformed/unroutable-event flow plus acknowledgement tests. AC-19/20: cache/HTTP boundary tests and all seven actual pattern participants. AC-21: independent JVM launch and report loss after REST restart. AC-22: essential desktop/mobile/keyboard/status checks. AC-23: separately recorded public API calls, including the full distributed live run.
 
-The initial implementation is preserved by local tag `part2-initial` as required by the authorized Checkpoint 5. No remote push, formal refactoring, `part2-final`, or video was performed. Stop for the user's review before Checkpoint 6. Later refactoring must retain real before/after references and rerun the relevant regressions; this record must not be relabeled as post-refactoring evidence.
+The initial implementation is preserved by local tag `part2-initial` as required by Checkpoint 5. No remote push, formal refactoring, `part2-final`, or video was performed at that checkpoint. These initial results must not be relabeled as post-refactoring evidence.
+
+## Checkpoint 6 — approved refactoring regressions
+
+The user subsequently approved R1 and R2. Actual characterization before production edits, post-change focused/full suites, real two-JVM broker regression, source references and UML checks are recorded once in [refactoring.md](refactoring.md). The initial tag is unchanged. No fresh MusicBrainz or browser run was necessary for these internal changes with unchanged serialized output and UI source. Stop before Checkpoint 7 until explicitly requested.

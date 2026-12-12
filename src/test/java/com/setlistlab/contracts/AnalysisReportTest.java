@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -79,5 +80,41 @@ class AnalysisReportTest {
     @ParameterizedTest @ValueSource(longs = {0,-1})
     void rejectsNonpositiveResolvedDuration(long duration) {
         assertThrows(IllegalArgumentException.class, () -> new TrackResolution(UUID.randomUUID(), ResolutionStatus.RESOLVED, duration, null));
+    }
+
+    @Test void consistentRetainedRuntimeStillMustFitTheLimit() {
+        var shortLimit = Fixtures.snapshot(1000,Set.of(0),3);
+        var error = assertThrows(IllegalArgumentException.class,() -> AnalysisReport.builder(shortLimit)
+                .entries(Fixtures.resolved(shortLimit,4000,4000,4000)).outcome(AnalysisOutcome.CUTS_SUGGESTED)
+                .removalEntryIds(List.of(shortLimit.entries().get(1).entryId())).resultingRuntimeMs(8000L).build());
+        assertEquals("Invalid resulting runtime",error.getMessage());
+    }
+    @Test void nonCutAndFailureOutcomesRejectAllSuggestionFields() {
+        var fitting = Fixtures.snapshot(12000,Set.of(0),3);
+        var infeasible = Fixtures.snapshot(1000,Set.of(0),3);
+        var partial = new ArrayList<>(resolutions);
+        partial.set(1,new TrackResolution(snapshot.entries().get(1).entryId(),ResolutionStatus.UNRESOLVED,null,UnresolvedReason.NO_MATCH));
+        List<Supplier<AnalysisReport.Builder>> cases = List.of(
+                () -> AnalysisReport.builder(fitting).entries(Fixtures.resolved(fitting,4000,4000,4000)).outcome(AnalysisOutcome.FITS),
+                () -> AnalysisReport.builder(infeasible).entries(Fixtures.resolved(infeasible,4000,4000,4000)).outcome(AnalysisOutcome.NO_VALID_SOLUTION),
+                () -> AnalysisReport.builder(snapshot).entries(partial).outcome(AnalysisOutcome.UNRESOLVED_TRACKS),
+                () -> AnalysisReport.builder(snapshot).entries(partial).partialFailure());
+        for (var valid : cases) {
+            assertDoesNotThrow(() -> valid.get().build());
+            assertThrows(IllegalArgumentException.class,() -> valid.get().removalEntryIds(List.of(snapshot.entries().get(1).entryId())).build());
+            assertThrows(IllegalArgumentException.class,() -> valid.get().resultingRuntimeMs(0L).build());
+        }
+    }
+    @Test void lockedRuntimeEqualityIsNotInfeasibility() {
+        var equal = Fixtures.snapshot(8000,Set.of(0),3);
+        assertThrows(IllegalArgumentException.class,() -> AnalysisReport.builder(equal).entries(Fixtures.resolved(equal,8000,1000,1000))
+                .outcome(AnalysisOutcome.NO_VALID_SOLUTION).build());
+        var exceeded = Fixtures.snapshot(7999,Set.of(0),3);
+        var result = AnalysisReport.builder(exceeded).entries(Fixtures.resolved(exceeded,8000,1000,1000)).outcome(AnalysisOutcome.NO_VALID_SOLUTION).build();
+        assertTrue(result.removalEntryIds().isEmpty()); assertNull(result.resultingRuntimeMs());
+    }
+    @Test void checkedSumOverflowIsNotReplacedByAnOutcomeError() {
+        assertThrows(ArithmeticException.class,() -> AnalysisReport.builder(snapshot).entries(Fixtures.resolved(snapshot,Long.MAX_VALUE,1,1))
+                .outcome(AnalysisOutcome.FITS).build());
     }
 }

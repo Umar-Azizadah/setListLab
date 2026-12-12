@@ -75,37 +75,45 @@ public final class AnalysisReport {
             require(declaredComplete == null || declaredComplete == complete, "Completeness is inconsistent");
             require(partialFailure ? outcome == null : outcome != null, "Outcome does not match report type");
             if (outcome == AnalysisOutcome.CUTS_SUGGESTED) {
-                require(complete && total > snapshot.timeLimitMs(), "Cuts require a fully resolved over-limit set");
-                require(!removalEntryIds.isEmpty(), "Cuts cannot be empty");
-                var removalSet = new HashSet<>(removalEntryIds);
-                require(removalSet.size() == removalEntryIds.size(), "Duplicate removal ID");
-                var ordered = new ArrayList<UUID>();
-                long removed = 0;
-                for (int i = 0; i < snapshot.entries().size(); i++) {
-                    SetlistEntry input = snapshot.entries().get(i);
-                    if (removalSet.contains(input.entryId())) {
-                        require(!input.locked(), "Locked entries cannot be removed");
-                        ordered.add(input.entryId());
-                        removed = Math.addExact(removed, entries.get(i).durationMs());
-                    }
-                }
-                require(ordered.equals(removalEntryIds), "Removal IDs must belong to snapshot in original order");
-                long retained = Math.subtractExact(total, removed);
-                require(resultingRuntimeMs != null && resultingRuntimeMs == retained
-                        && retained <= snapshot.timeLimitMs(), "Invalid resulting runtime");
+                validateCutSuggestion(total,complete);
             } else {
-                require(removalEntryIds.isEmpty() && resultingRuntimeMs == null, "This report cannot contain cuts");
-                if (!partialFailure) {
-                    switch (outcome) {
-                        case FITS -> require(complete && total <= snapshot.timeLimitMs(), "FITS must fit");
-                        case UNRESOLVED_TRACKS -> require(!complete, "Partial outcome requires unresolved entries");
-                        case NO_VALID_SOLUTION -> require(complete && lockedTotal > snapshot.timeLimitMs(),
-                                "Infeasibility requires locked runtime above limit");
-                        default -> throw new IllegalArgumentException("Invalid outcome");
-                    }
-                }
+                validateNonCutOutcome(total,lockedTotal,complete);
             }
             return new AnalysisReport(this, total, complete);
+        }
+
+        private void validateCutSuggestion(long total, boolean complete) {
+            require(complete && total > snapshot.timeLimitMs(), "Cuts require a fully resolved over-limit set");
+            require(!removalEntryIds.isEmpty(), "Cuts cannot be empty");
+            var removalSet = new HashSet<>(removalEntryIds);
+            require(removalSet.size() == removalEntryIds.size(), "Duplicate removal ID");
+            var ordered = new ArrayList<UUID>();
+            long removed = 0;
+            for (int i = 0; i < snapshot.entries().size(); i++) {
+                SetlistEntry input = snapshot.entries().get(i);
+                if (removalSet.contains(input.entryId())) {
+                    require(!input.locked(), "Locked entries cannot be removed");
+                    ordered.add(input.entryId());
+                    removed = Math.addExact(removed, entries.get(i).durationMs());
+                }
+            }
+            require(ordered.equals(removalEntryIds), "Removal IDs must belong to snapshot in original order");
+            long retained = Math.subtractExact(total, removed);
+            require(resultingRuntimeMs != null && resultingRuntimeMs == retained
+                    && retained <= snapshot.timeLimitMs(), "Invalid resulting runtime");
+        }
+
+        private void validateNonCutOutcome(long total, long lockedTotal, boolean complete) {
+            require(removalEntryIds.isEmpty() && resultingRuntimeMs == null, "This report cannot contain cuts");
+            if (!partialFailure) {
+                switch (outcome) {
+                    case FITS -> require(complete && total <= snapshot.timeLimitMs(), "FITS must fit");
+                    case UNRESOLVED_TRACKS -> require(!complete, "Partial outcome requires unresolved entries");
+                    case NO_VALID_SOLUTION -> require(complete && lockedTotal > snapshot.timeLimitMs(),
+                            "Infeasibility requires locked runtime above limit");
+                    default -> throw new IllegalArgumentException("Invalid outcome");
+                }
+            }
         }
 
         private static void require(boolean condition, String message) {

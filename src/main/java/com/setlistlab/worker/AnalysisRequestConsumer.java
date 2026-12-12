@@ -1,7 +1,6 @@
 package com.setlistlab.worker;
 
 import com.rabbitmq.client.*;
-import com.setlistlab.analysis.*;
 import com.setlistlab.contracts.*;
 import com.setlistlab.messaging.*;
 import jakarta.annotation.PreDestroy;
@@ -18,12 +17,12 @@ import org.springframework.stereotype.Component;
 public class AnalysisRequestConsumer {
     private static final Logger log = LoggerFactory.getLogger(AnalysisRequestConsumer.class);
     private final RabbitProperties properties;
-    private final SetlistAnalysisFacade facade;
+    private final AnalysisJobProcessor processor;
     private final EventPublisher publisher;
     private final WireCodec codec;
     private ManualMessageConsumer consumer;
-    public AnalysisRequestConsumer(RabbitProperties properties, SetlistAnalysisFacade facade, EventPublisher publisher, WireCodec codec) {
-        this.properties = properties; this.facade = facade; this.publisher = publisher; this.codec = codec;
+    public AnalysisRequestConsumer(RabbitProperties properties, AnalysisJobProcessor processor, EventPublisher publisher, WireCodec codec) {
+        this.properties = properties; this.processor = processor; this.publisher = publisher; this.codec = codec;
     }
     @EventListener(ApplicationReadyEvent.class)
     public void start() throws IOException, TimeoutException {
@@ -44,15 +43,7 @@ public class AnalysisRequestConsumer {
             return;
         }
         publisher.publish(AnalysisEvent.started(request.reportId()));
-        AnalysisEvent terminal;
-        try {
-            var result = new AnalyzeSetlistCommand(request,facade).execute();
-            terminal = AnalysisEvent.completed(request.reportId(),result);
-        } catch (AnalysisException failure) {
-            terminal = AnalysisEvent.failed(request.reportId(),ReportError.of(failure.code()),failure.partialResult());
-        } catch (RuntimeException failure) {
-            terminal = AnalysisEvent.failed(request.reportId(),ReportError.of("ANALYSIS_ERROR"),null);
-        }
+        AnalysisEvent terminal = processor.process(request);
         publisher.publish(terminal);
         channel.basicAck(tag,false);
         log.info("Confirmed {} and acknowledged request {}",terminal.messageType(),request.reportId());

@@ -90,13 +90,17 @@ package rest {
 }
 
 package worker {
-  class AnalysisRequestConsumer <<Command: Invoker>>
+  class AnalysisRequestConsumer
+  class AnalysisJobProcessor <<Command: Invoker>> {
+    +process(request) : AnalysisEvent
+  }
   class AnalyzeSetlistCommand <<Command: ConcreteCommand>> {
     request : AnalysisRequested
     +execute() : AnalysisReport
   }
   class EventPublisher
-  AnalysisRequestConsumer ..> AnalyzeSetlistCommand : creates / invokes
+  AnalysisRequestConsumer --> AnalysisJobProcessor : process validated request
+  AnalysisJobProcessor ..> AnalyzeSetlistCommand : creates / invokes
   AnalysisRequestConsumer --> EventPublisher : Started / terminal; confirm before ack
   AnalyzeSetlistCommand --> AnalysisRequested : immutable work
 }
@@ -115,6 +119,7 @@ package analysis {
     resultingRuntimeMs
   }
   AnalyzeSetlistCommand --> SetlistAnalysisFacade : receiver
+  AnalysisJobProcessor --> SetlistAnalysisFacade : holds receiver
   SetlistAnalysisFacade --> CutSelectionStrategy
   CutSelectionStrategy <|.. ExhaustiveCutSelectionStrategy
   CutSelectionStrategy ..> CutSelection

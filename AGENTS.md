@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-Checkpoints 2–5 are complete: the initial distributed application, single-screen UI, all seven patterns, tests and acceptance evidence are implemented. The verified initial version is preserved with `part2-initial` under the authorized Checkpoint 5. STOP before Checkpoint 6: the user must review the application and select formal refactoring work. Do not begin refactoring or create `part2-final`. See `docs/testing.md` for actual results and limitations.
+Checkpoints 2–6 are complete. Both user-approved refactorings are implemented: AnalysisJobProcessor separates outcome mapping from delivery handling, and Builder uses two private validation methods. Before/after evidence and executed regressions are in `docs/refactoring.md`. All seven patterns and contracts are preserved; `part2-initial` is unchanged. STOP before Checkpoint 7 until explicitly requested. Do not create `part2-final` or begin final submission/video work yet.
 
 ## Scope and authority
 
