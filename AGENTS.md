@@ -2,7 +2,9 @@
 
 ## Current checkpoint
 
-Checkpoints 2–6 are complete. Both user-approved refactorings are implemented: AnalysisJobProcessor separates outcome mapping from delivery handling, and Builder uses two private validation methods. Before/after evidence and executed regressions are in `docs/refactoring.md`. All seven patterns and contracts are preserved; `part2-initial` is unchanged. STOP before Checkpoint 7 until explicitly requested. Do not create `part2-final` or begin final submission/video work yet.
+Checkpoint 7 final verification is complete within the user's requested scope. Both approved refactorings, all seven patterns and contracts are preserved; `part2-initial` is unchanged. Requirement evidence and remaining submission items are in `docs/PART2_PLAN.md`; executed regressions are in `docs/refactoring.md` and `docs/testing.md`. STOP for review. The video is pending. Do not commit, push, create `part2-final` or start further work without an explicit request.
+
+Subsequent user-approved change: close-duration multiple-match estimates are implemented, with the additive result provenance flag documented in architecture and new verification in testing. Both local processes have been rebuilt/restarted for the user to try. No commit or tag is authorized.
 
 ## Scope and authority
 
@@ -28,6 +30,8 @@ Checkpoints 2–6 are complete. Both user-approved refactorings are implemented:
 - Keep RabbitMQ request/event queues, report correlation, basic publisher confirms, consumer acknowledgements, and essential error handling. Do not add dead-letter infrastructure, retry frameworks, schema versioning, or production recovery machinery.
 - Ambiguous MusicBrainz matches remain unresolved; users edit title/artist and resubmit. Do not add candidate selection or recording-ID selection.
 - Respect MusicBrainz rate limiting, meaningful identification, and basic HTTP timeouts. Never invent a duration or treat missing data as zero.
+- The user subsequently approved close-duration estimates: in complete results, multiple exact matches with all valid lengths and spread at most 2000ms use the longest. Preserve `multipleMatchEstimate` metadata but display the duration normally without per-row explanation, as subsequently requested. Wider ambiguity stays unresolved. Follow updated architecture/FR-04/AC-12; no candidate picker or recording selection.
+- The user's reliability-fix request supersedes the original no-HTTP-retry rule: allow at most two transient HTTP/network retries, respecting spacing and Retry-After as specified in architecture. No retry framework or broker retry infrastructure. Keep diagnostic failure categories in logs.
 - Avoid unnecessary dependencies, abstractions, additional patterns, screens, features, and infrastructure. Build useful implementations of the seven approved patterns.
 
 ## Verification and evidence

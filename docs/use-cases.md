@@ -17,7 +17,7 @@ Alternatives:
 - Invalid input: REST returns 400; the browser retains the draft and shows errors.
 - Worker stopped: the report stays Queued without a queue-wait timeout, then proceeds when the worker starts.
 - Broker acceptance unavailable/uncertain: show the 503 explanation; do not automatically resubmit. Explicit resubmission may duplicate work after an uncertain confirmation.
-- Ambiguous/missing/unavailable duration: show per-entry reasons and partial runtime, without cuts. If no lookup can complete because of an operational outage, show Failed with any partial information.
+- Multiple exact recordings whose valid lengths differ by at most 2000ms: use the longest under architecture's matching rule, display the duration normally and continue analysis. Transient lookup failures get the bounded retries defined in architecture while the report remains Processing. Wider ambiguity/missing/unavailable duration after attempts: show per-entry reasons and partial runtime, without cuts. If no lookup can complete because of an operational outage, show Failed with any partial information.
 - Complete runtime fits: show remaining time or exact fit, with no cuts. Otherwise show suggested cuts or explain why locks make fitting impossible.
 - The performer edits while waiting: analysis continues for its captured snapshot; Apply remains disabled. A new Analyze selects a new report; stale submission/poll responses cannot take over the panel.
 

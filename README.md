@@ -2,7 +2,9 @@
 
 CS3560 Part 2: a distributed concert setlist planner, separate from BytePets.
 
-Current implementation: Checkpoint 6 complete, with the two approved refactorings and unchanged functionality. One Maven project packages independent REST and worker JVMs. Open the browser to edit 3–5 tracks, lock/reorder entries, submit an asynchronous report, and optionally apply its suggested cuts. See the [architecture and contracts](docs/architecture.md), [seven pattern implementations](docs/patterns.md), [initial verification](docs/testing.md), and [before/after regression evidence](docs/refactoring.md).
+Final verification is complete for the implemented Part 2 application, including the two approved refactorings. One Maven project packages independent REST and worker JVMs. Open the browser to edit 3–5 tracks, lock/reorder entries, submit an asynchronous report, and optionally apply its suggested cuts. See the [architecture and final message flow](docs/architecture.md), [seven pattern implementations](docs/patterns.md), [verification evidence](docs/testing.md), and [before/after regression evidence](docs/refactoring.md).
+
+Source: [Umar-Azizadah/setListLab on GitHub](https://github.com/Umar-Azizadah/setListLab). The [final requirement audit](docs/PART2_PLAN.md#assignment-requirements-and-evidence) identifies the remaining submission work. The required video has not been supplied or verified.
 
 ## Prerequisites and build
 
@@ -22,7 +24,7 @@ On Linux/macOS use `sh ./mvnw clean verify`. Import `pom.xml` in IntelliJ and se
 
 ## Local broker
 
-Copy `.env.example` to `.env`, then replace the sample username/password. `.env` is ignored by Git. Compose reads it automatically; Java does not, so export the same credentials in each application terminal.
+For a fresh checkout, copy `.env.example` to `.env`, then replace the sample username/password. Keep an existing configured `.env`. `.env` is ignored by Git. Compose reads it automatically; Java does not, so export the same credentials in each application terminal.
 
 ```powershell
 Copy-Item .env.example .env
@@ -64,7 +66,7 @@ Use Ctrl+C in each terminal to stop its process. Stop the broker with `docker co
 3. Start the worker using the separate command above. The same report ID completes without resubmission. Processing may be brief between polls.
 4. Review durations or unresolved reasons. Apply suggestions only if all durations resolve and the draft has not changed. Edit-and-undo still invalidates Apply for that report.
 
-MusicBrainz can contain several recordings with identical title/artist. Such ambiguity produces a completed partial report with no cuts; edit the text or choose different tracks and analyze again. No version is guessed. The illustrative 15:10 → 12:20 example is verified with explicitly synthetic test metadata, not claimed as the timing of a particular public recording.
+MusicBrainz can contain several recordings with identical title/artist. If the complete result's exact matches all have valid lengths differing by at most two seconds, the app uses the longest and displays its duration normally. Wider differences or any missing exact-match length remain ambiguous, with no cuts until every entry resolves. It does not select a specific recording. The illustrative 15:10 → 12:20 example is verified with explicitly synthetic test metadata, not claimed as the timing of a particular public recording.
 
 ## Core and MusicBrainz verification
 
@@ -79,7 +81,7 @@ $env:MUSICBRAINZ_CONTACT = 'https://github.com/Umar-Azizadah/setListLab'
 Remove-Item Env:MUSICBRAINZ_LIVE_TEST
 ```
 
-`MUSICBRAINZ_CONTACT` configures the real project URL/contact in `SetlistLab/0.1 (...)`; the worker and live test default to this repository URL. Requests are spaced by at least 1.1 seconds with five-second connect/request timeouts and no application HTTP retries. A successful smoke test establishes retrieval and parsing of live metadata, including unresolved ambiguity; it does not require guessing a recording or a duration. The actual observed result is recorded in `docs/testing.md`.
+`MUSICBRAINZ_CONTACT` configures the real project URL/contact in `SetlistLab/0.1 (...)`; the worker and live test default to this repository URL. Request starts, including retries, are spaced by at least 1.1 seconds. Connections have a ten-second timeout; each response has fifteen seconds. Transient HTTP 429/500/502/503/504 and network/timeouts get at most two retries, with two-/four-second waits and longer valid Retry-After instructions respected up to 30 seconds. Longer requested waits end the lookup instead of retrying early. Permanent HTTP errors and malformed metadata are not retried. Worker logs distinguish HTTP status, network/timeout and invalid metadata failures. A lookup may take longer while retrying; the report stays Processing. The actual live outcomes are recorded in `docs/testing.md`.
 
 Public-service availability is external: during initial verification, a successful live run was followed by MusicBrainz 503 responses. A total outage yields Failed/LOOKUP_OUTAGE; mixed successful/unavailable lookups yield a completed partial report. Healthy-API smoke tests can fail during such outages; ordinary deterministic tests remain independent of that service.
 
@@ -113,4 +115,6 @@ Do not run these against a virtual host containing work you want to keep. No app
 
 The supplied [requirements](docs/requirements.md), [use cases](docs/use-cases.md), [acceptance criteria](docs/acceptance-criteria.md), [architecture](docs/architecture.md), [UI design](docs/ui-design.md), and [Class, Sequence and Component diagrams](docs/uml/) govern this implementation. The actual prompt log is in [docs/ai/prompts.md](docs/ai/prompts.md).
 
-`part2-initial` still preserves the verified initial implementation. Checkpoint 6 implements only the two approved refactorings; their regressions and UML changes are recorded in `docs/refactoring.md`. Stop before Checkpoint 7 until explicitly requested. `part2-final`, final submission review and video preparation remain later work; no source or tags are pushed automatically.
+Checkpoint 7 verified the current source against the professor's Part 2 requirements and reused the unchanged implementation's passing regressions: 111 deterministic Java cases, the separate real-broker acceptance test, and earlier UI/live-API evidence. Three opt-in cases are skipped by the ordinary build; separately executed results and historical live-service failures are distinguished in `docs/testing.md`.
+
+`part2-initial` preserves the initial application; the existing refactoring commit is `42c6401`. The required video and its submission link remain pending. The project's `part2-final` tag is also pending, deliberately deferred by the user. This verification creates no commit, push or tag; its documentation edits remain local until explicitly published. Stop here for review.

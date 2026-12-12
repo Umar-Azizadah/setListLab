@@ -38,6 +38,8 @@ class MusicBrainzAdapterTest {
     private final AtomicReference<String> userAgent = new AtomicReference<>();
     private final AtomicReference<String> accept = new AtomicReference<>();
     private final ConcurrentLinkedQueue<Long> starts = new ConcurrentLinkedQueue<>();
+    private final ConcurrentLinkedQueue<Integer> responseStatuses = new ConcurrentLinkedQueue<>();
+    private String retryAfter;
 
     @BeforeEach void startFixture() throws IOException {
         responseBody = "{\"count\":0,\"recordings\":[]}";
@@ -55,7 +57,9 @@ class MusicBrainzAdapterTest {
                 Thread.sleep(delayMillis);
                 byte[] bytes = responseBody.getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type","application/json");
-                exchange.sendResponseHeaders(responseStatus,bytes.length);
+                if (retryAfter != null) exchange.getResponseHeaders().set("Retry-After",retryAfter);
+                Integer nextStatus = responseStatuses.poll();
+                exchange.sendResponseHeaders(nextStatus == null ? responseStatus : nextStatus,bytes.length);
                 exchange.getResponseBody().write(bytes);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
@@ -64,7 +68,7 @@ class MusicBrainzAdapterTest {
         server.start();
         adapter = new MusicBrainzAdapter(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build(), mapper,
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/recording/"),
-                "https://example.test/project",new RequestRateLimiter(Duration.ZERO));
+                "https://example.test/project",new RequestRateLimiter(Duration.ZERO),Duration.ofSeconds(10),Duration.ZERO);
     }
 
     @AfterEach void stopFixture() {
@@ -113,6 +117,49 @@ class MusicBrainzAdapterTest {
         var missing = recording("Song","Artist"); missing.remove("length");
         respond(2,recording("Song","Artist"),missing);
         assertEquals(UnresolvedReason.AMBIGUOUS,adapter.resolve("Song","Artist").reason());
+    }
+
+    @ParameterizedTest @ValueSource(ints={0,273,2000})
+    void closeExactMatchesUseLongestDurationRegardlessOfRankingOrOrder(int spread) {
+        var shorter = recording("Song","Artist").put("length",192727).put("score",100);
+        var longer = recording("Song","Artist").put("length",192727 + spread).put("score",99);
+        respond(2,shorter,longer);
+        var estimate = adapter.resolve("Song","Artist");
+        assertEquals(192727L + spread,estimate.durationMs());
+        assertTrue(estimate.multipleMatchEstimate());
+        respond(2,longer,shorter);
+        assertEquals(estimate,adapter.resolve("Song","Artist"));
+    }
+
+    @Test void estimatesOnlyWhenEveryExactMatchHasValidCloseDuration() {
+        respond(2,recording("Song","Artist").put("length",1000),recording("Song","Artist").put("length",3001));
+        assertEquals(UnresolvedReason.AMBIGUOUS,adapter.resolve("Song","Artist").reason());
+        respond(3,recording("Song","Artist").put("length",1000),recording("Song","Artist").put("length",2000),
+                recording("Song","Artist").put("length",3001));
+        assertEquals(UnresolvedReason.AMBIGUOUS,adapter.resolve("Song","Artist").reason());
+        respond(2,recording("Song","Artist").put("length",Long.MAX_VALUE),recording("Song","Artist").put("length",1));
+        assertEquals(UnresolvedReason.AMBIGUOUS,adapter.resolve("Song","Artist").reason());
+    }
+
+    @ParameterizedTest @ValueSource(strings={"null","0","-1","1.5","9223372036854775808","\"123\"","missing"})
+    void invalidLengthInAnyExactMatchPreventsEstimate(String length) throws Exception {
+        var invalid = recording("Song","Artist");
+        if (length.equals("missing")) invalid.remove("length"); else invalid.set("length",mapper.readTree(length));
+        respond(2,recording("Song","Artist"),invalid);
+        var result = adapter.resolve("Song","Artist");
+        assertEquals(UnresolvedReason.AMBIGUOUS,result.reason());
+        assertFalse(result.multipleMatchEstimate());
+    }
+
+    @Test void nonExactVersionsDoNotAffectEstimateAndIncompleteResultsNeverEstimate() {
+        var first = recording("Song","Artist").put("length",1000);
+        var second = recording("Song","Artist").put("length",2000);
+        respond(3,first,second,recording("Song (live)","Artist").put("length",999999));
+        assertEquals(2000L,adapter.resolve("Song","Artist").durationMs());
+        respond(4,first,second);
+        assertEquals(UnresolvedReason.INCOMPLETE_SEARCH,adapter.resolve("Song","Artist").reason());
+        respond(1,first,first.deepCopy());
+        assertFalse(adapter.resolve("Song","Artist").multipleMatchEstimate());
     }
 
     @Test void deduplicatesMbidButDoesNotMergeDifferentVersions() {
@@ -164,20 +211,60 @@ class MusicBrainzAdapterTest {
         assertEquals(UnresolvedReason.LOOKUP_UNAVAILABLE,adapter.resolve("Song","Artist").reason());
     }
 
-    @ParameterizedTest @ValueSource(ints={301,400,403,429,500,503})
+    @ParameterizedTest @ValueSource(ints={301,400,401,403,404})
     void unsuccessfulHttpDoesNotRetry(int status) {
         responseStatus = status;
         assertEquals(UnresolvedReason.LOOKUP_UNAVAILABLE,adapter.resolve("Song","Artist").reason());
         assertEquals(1,requests.get());
     }
 
-    @Test void requestTimesOutAfterFiveSecondsWithoutRetry() {
-        delayMillis = 6000;
-        long started = System.nanoTime();
+    @ParameterizedTest @ValueSource(ints={429,500,502,503,504})
+    void transientHttpStopsAfterThreeAttempts(int status) {
+        responseStatus = status;
         assertEquals(UnresolvedReason.LOOKUP_UNAVAILABLE,adapter.resolve("Song","Artist").reason());
-        long elapsed = Duration.ofNanos(System.nanoTime()-started).toMillis();
-        assertTrue(elapsed >= 4500 && elapsed < 8000,"Expected the five-second timeout; elapsed=" + elapsed);
+        assertEquals(3,requests.get());
+    }
+
+    @Test void recoversAfterTransientResponsesWithoutChangingMatching() {
+        respond(1,recording("Song","Artist"));
+        responseStatuses.addAll(java.util.List.of(503,429,200));
+        assertEquals(123456L,adapter.resolve("Song","Artist").durationMs());
+        assertEquals(3,requests.get());
+    }
+
+    @Test void respectsRetryAfterAndDoesNotRetryEarlierThanRequested() {
+        retryAfter = "1";
+        responseStatuses.addAll(java.util.List.of(503,200));
+        respond(1,recording("Song","Artist"));
+        long started = System.nanoTime();
+        assertEquals(123456L,adapter.resolve("Song","Artist").durationMs());
+        assertEquals(2,requests.get());
+        assertTrue(Duration.ofNanos(System.nanoTime()-started).toMillis() >= 1000);
+    }
+
+    @Test void excessiveRetryAfterStopsInsteadOfIgnoringServerRequest() {
+        retryAfter = "31"; responseStatus = 503;
+        assertEquals(UnresolvedReason.LOOKUP_UNAVAILABLE,adapter.resolve("Song","Artist").reason());
         assertEquals(1,requests.get());
+    }
+
+    @Test void retryAfterHandlesDatesInvalidAndOverflowValues() {
+        assertEquals(Duration.ofSeconds(2),MusicBrainzAdapter.retryAfter("nonsense",Duration.ofSeconds(2)));
+        assertEquals(Duration.ofSeconds(2),MusicBrainzAdapter.retryAfter("0",Duration.ofSeconds(2)));
+        assertNull(MusicBrainzAdapter.retryAfter("999999999999999999999999",Duration.ofSeconds(2)));
+        String date = java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC).plusSeconds(10)
+                .format(java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME);
+        Duration wait = MusicBrainzAdapter.retryAfter(date,Duration.ofSeconds(2));
+        assertTrue(wait.compareTo(Duration.ofSeconds(8)) >= 0 && wait.compareTo(Duration.ofSeconds(10)) <= 0);
+    }
+
+    @Test void networkTimeoutsAreBoundedAndRetried() {
+        adapter = new MusicBrainzAdapter(HttpClient.newHttpClient(),mapper,
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/recording/"),
+                "https://example.test/project",new RequestRateLimiter(Duration.ZERO),Duration.ofMillis(200),Duration.ZERO);
+        delayMillis = 1000;
+        assertEquals(UnresolvedReason.LOOKUP_UNAVAILABLE,adapter.resolve("Song","Artist").reason());
+        assertEquals(3,requests.get());
     }
 
     @Test void preservesInterruptWithoutPretendingItResolved() {
@@ -192,14 +279,15 @@ class MusicBrainzAdapterTest {
         var limiter = new RequestRateLimiter();
         adapter = new MusicBrainzAdapter(HttpClient.newHttpClient(),mapper,
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/recording/"),
-                "https://example.test/project",limiter);
-        responseStatus = 503;
+                "https://example.test/project",limiter,Duration.ofSeconds(10),Duration.ZERO);
+        responseStatuses.addAll(java.util.List.of(503,200,200));
         adapter.resolve("First","Artist");
         adapter.resolve("Second","Artist");
-        assertEquals(2,requests.get());
+        assertEquals(3,requests.get());
         var requestStarts = starts.stream().toList();
         // Arrival times can differ slightly from client starts; the direct limiter check below is exact.
         assertTrue(Duration.ofNanos(requestStarts.get(1)-requestStarts.get(0)).toMillis() >= 1050);
+        assertTrue(Duration.ofNanos(requestStarts.get(2)-requestStarts.get(1)).toMillis() >= 1050);
         limiter.awaitNext();
         long start = System.nanoTime();
         limiter.awaitNext();

@@ -1,5 +1,7 @@
 # Actual AI-assisted prompts
 
+Actual authorized project prompts are recorded chronologically with their purposes and observed outcomes. User-excluded prompts are omitted. Historical checkpoint outcomes below remain tied to the work performed at that checkpoint.
+
 ## 1. Initial Part 2 planning request
 
 Purpose: read the local professor assignment, distinguish assignment requirements from project choices, verify MusicBrainz constraints, and propose a manageable design-driven Part 2 plan without implementation.
@@ -283,4 +285,53 @@ Proceed with Checkpoint 6 of PART2_PLAN.md.
 I have added both refactorings in docs/refactoring.md. Implement both approved changes while preserving all seven design patterns, existing functionality, distributed architecture, and API/message contracts.
 Run the required regression tests, update affected UML diagrams and documentation, and record actual before-and-after implementation evidence, maintainability benefits, and test results in docs/refactoring.md.
 Preserve part2-initial, record the actual prompts, avoid unnecessary changes, and stop after completing Checkpoint 6.
+````
+
+## 8. Final Checkpoint 7 verification
+
+Purpose: verify the completed distributed application against the professor's Part 2 requirements, finalize concise documentation and identify outstanding submission evidence without new features or Git publication.
+
+Significant outcome: reread the original local assignment, verified all seven concrete pattern participants, REST/broker/public-API evidence and final message flow, and confirmed the refactored source matches the hashes recorded with passing Checkpoint 6 regressions. Reused 111 deterministic Java passes, the separate real-broker acceptance pass, earlier five JavaScript passes, browser checks and live API evidence; no new full-suite or public-service run is claimed. Updated README, checkpoint status, the final requirement matrix, pattern rationale, final code walkthrough and committed before/after references. Existing UML already represents the final implementation and required no regeneration. The required video is still missing; GitHub availability could not be freshly verified because DNS resolution failed. Existing cached origin/main matches HEAD. Preserved the initial tag and left the final tag absent. No application code, commit, push or tag was created. Stop for review with documentation changes local.
+
+Actual request:
+
+````text
+Proceed with Checkpoint 7 of PART2_PLAN.md.
+
+Perform final verification of Setlist Lab against the professor's Part 2 requirements.
+
+- Verify all seven design patterns and their implementation locations.
+- Verify the public MusicBrainz API, custom REST API, and RabbitMQ integration evidence.
+- Confirm unit and acceptance test results.
+- Finalize setup instructions, documentation, UML diagrams, refactoring evidence, and prompt history.
+- Ensure README.md accurately reflects the completed application.
+- Explain the final distributed code and message flow.
+
+Reuse existing verification evidence where appropriate. Avoid redundant testing, unnecessary changes, or new features.
+
+Report any remaining assignment requirements that are incomplete. Stop after final verification without committing, pushing, or creating tags.
+````
+
+## 9. Implement the approved close-duration matching adjustment
+
+Purpose: implement the immediately preceding proposal: accept multiple exact matches as a labeled estimate only when all durations are valid and the full spread is at most two seconds, using the longest duration. This approves a behavior change after the original final audit.
+
+Significant outcome: updated Adapter matching, propagated multipleMatchEstimate through cache values, Facade, report contracts and strict message decoding, and added per-entry UI explanation. Updated the affected requirements, use case, acceptance criteria, architecture, UI specification, plan and Class/Sequence UML. Java clean verification passed 124 deterministic cases with three opt-in skips; five JavaScript cases, JS syntax and all three UML syntax checks passed. Separate real-broker acceptance passed with new estimate/cut/provenance assertions. Rebuilt/restarted the two demo processes. A single live submission resolved Flatline to 219549ms as a multiple-match estimate, while the two other songs were unavailable; partial runtime/no cuts remained correct. Actual results and limitations are recorded in testing.md. Preserved all seven patterns and initial tag; no commit, push or tag created.
+
+Actual request:
+
+````text
+Implement that change
+````
+
+## 10. Improve frequent lookup failures and remove per-track estimate text
+
+Purpose: address frequent MusicBrainz lookup failures and display close-duration estimates like ordinary resolved tracks.
+
+Significant outcome: added at most two retries for transient HTTP/network failures, rate-limited every attempt, respected bounded Retry-After instructions, increased connection/response timeouts to 10/15 seconds and added safe failure-category diagnostics. Permanent HTTP errors and invalid metadata are not retried. Removed the requested UI sentence while retaining matching and result metadata. Updated affected specifications, Sequence/Component UML and README. Final Java verification passed 132 deterministic cases with three opt-in skips; five JS checks, JS syntax and three UML syntax checks passed. Diagnostics exposed connection timeouts and HTTP 503s; the final live three-song distributed report resolved all durations and recovered two 503 responses automatically, with total 687549ms. A warm-cache 10-minute report correctly suggested only Flatline, retaining 468000ms. Actual partial/failed diagnostic attempts and successful final results are distinguished in testing.md. App remains running; no commit, push or tag created.
+
+Actual request:
+
+````text
+Fix this problem, it is happening way too often, also get rid of this text "Estimated from multiple matching recordings within 2 seconds; longest duration used.", if this happens just display as usual.
 ````

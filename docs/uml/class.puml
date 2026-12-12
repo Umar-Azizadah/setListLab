@@ -24,6 +24,7 @@ package contracts {
     status
     durationMs : Long
     reason
+    multipleMatchEstimate : boolean
   }
   class AnalysisReport <<Builder: Product>> {
     entries
@@ -131,6 +132,7 @@ package musicbrainz {
     status
     durationMs : Long
     reason
+    multipleMatchEstimate : boolean
   }
   interface TrackCatalog <<Adapter: Target; Proxy: Subject>> {
     +resolve(title, artist) : CatalogResolution

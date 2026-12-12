@@ -27,7 +27,8 @@ public final class SetlistAnalysisFacade {
                 if (result.status() == ResolutionStatus.RESOLVED) {
                     knownTotal = Math.addExact(knownTotal, result.durationMs());
                 }
-                resolutions.add(new TrackResolution(entry.entryId(), result.status(), result.durationMs(), result.reason()));
+                resolutions.add(new TrackResolution(entry.entryId(), result.status(), result.durationMs(), result.reason(),
+                        result.multipleMatchEstimate()));
                 if (result.reason() != UnresolvedReason.LOOKUP_UNAVAILABLE) anyMetadataResponse = true;
             }
             if (!anyMetadataResponse) {

@@ -28,6 +28,8 @@ At desktop width, center a roughly 1200px workspace beneath a compact “Setlist
 
 Format positive milliseconds as `m:ss` by flooring to whole seconds for display, using total minutes (no 60-minute wrap). Calculations always retain milliseconds. Show “less than 0:01” for a positive remaining/exceeded amount below one second; avoid claiming exact fit from rounded numbers.
 
+Display resolved rows normally, including those with `multipleMatchEstimate=true`; do not show a per-track multiple-recording explanation. The flag remains result metadata. Such rows participate in runtime/cuts normally. Overall runtime remains labeled estimated. Processing may last longer during the bounded MusicBrainz retries.
+
 For FITS show complete estimated runtime and remaining time, or “Exact fit” only on millisecond equality. For CUTS_SUGGESTED show original complete runtime, exceeded time, highlighted proposed removal rows, resulting runtime, and Apply suggestions. For NO_VALID_SOLUTION explain that locked tracks alone exceed the limit. For UNRESOLVED_TRACKS show “Known runtime (partial)”, reasons beside unresolved entries, and guidance to edit title/artist and analyze again; omit remaining/exceeded calculations and cuts. Never display unknown durations as `0:00`. If every entry would be cut, explicitly say “These cuts leave an empty setlist.”
 
 ## Revision, selection and errors

@@ -1,6 +1,8 @@
 # Checkpoint 6 — approved refactoring evidence
 
-Both approved changes are implemented. Review baseline: `4769f18890ca8de58d8eda82f7ca3006b8e3b97e` (approved proposal documentation). Its application code matched the preserved `part2-initial` commit `5afeab0274e2cbad29c4d77e23a568dddd990749` before these edits. After-state: the current working tree, with no new commit or tag created. Regression results below were actually executed December 12, 2026 (America/Los_Angeles).
+This section preserves the Checkpoint 6 before/after evidence. The subsequent user-approved multiple-match duration estimate is a behavior change, not another refactoring; its code, additive result field and new tests are described in [architecture](architecture.md) and [testing](testing.md). The hashes below identify the Checkpoint 6 source and are not hashes of that later feature's working tree.
+
+Both approved changes are implemented. Review baseline: `4769f18890ca8de58d8eda82f7ca3006b8e3b97e` (approved proposal documentation). Its application code matched the preserved `part2-initial` commit `5afeab0274e2cbad29c4d77e23a568dddd990749` before these edits. The after-state is now preserved in existing commit `42c6401347448deb16788fdecce0a20e83eee6e1`; Checkpoint 7 confirmed all three source hashes below match. No commit or tag was created by the assistant during either checkpoint. Regression results below were actually executed December 12, 2026 (America/Los_Angeles).
 
 The original design already separated analysis through Command/Facade and centralized construction through Builder. These changes refine those responsibilities; they do not introduce those patterns after generation.
 
@@ -48,12 +50,12 @@ The final `new AnalysisReport(this, total, complete)` is still in build(), now l
 
 ## Actual change references
 
-Only three production files changed: the two existing files above and the new processor. These commands recover the immutable before-code and actual tracked diff; the new processor is linked above and is a new working-tree file, so an ordinary unstaged diff alone does not include it:
+Only three production files changed: the two existing files above and the new processor. These commands recover the immutable before-code and committed after-diff, including the new processor:
 
 ```powershell
 git show part2-initial:src/main/java/com/setlistlab/worker/AnalysisRequestConsumer.java
 git show part2-initial:src/main/java/com/setlistlab/contracts/AnalysisReport.java
-git diff part2-initial -- src/main/java/com/setlistlab/worker/AnalysisRequestConsumer.java src/main/java/com/setlistlab/contracts/AnalysisReport.java
+git diff part2-initial 42c6401 -- src/main/java/com/setlistlab/worker/AnalysisRequestConsumer.java src/main/java/com/setlistlab/worker/AnalysisJobProcessor.java src/main/java/com/setlistlab/contracts/AnalysisReport.java
 ```
 
 After-source Git blob hashes (content identifiers, not claimed commits):
@@ -103,4 +105,4 @@ Class now assigns direct Command invocation to AnalysisJobProcessor; Sequence sh
 
 All seven patterns remain: Adapter and Proxy resolve/cache metadata; Processor invokes the existing Command; REST State owns lifecycle transitions; Strategy selects cuts; Builder remains the sole construction/validation authority; Facade coordinates analysis. The two independently runnable processes, two queues, correlation, ownership, statuses, input/JSON contracts and UI behavior are preserved.
 
-Checkpoint 6 is complete. `part2-initial` still resolves to `5afeab0274e2cbad29c4d77e23a568dddd990749`. No commit, push, `part2-final`, final submission review or video work was performed. Stop before Checkpoint 7 until explicitly requested.
+Checkpoint 6 completed without assistant commit, push, final tag or video work. Checkpoint 7 subsequently verified the existing committed after-state and reused these regressions without changing application code. `part2-initial^{}` still resolves to `5afeab0274e2cbad29c4d77e23a568dddd990749`; the annotation object has its own different hash. `part2-final` remains absent by instruction. See the [final audit](PART2_PLAN.md#assignment-requirements-and-evidence) for submission status.

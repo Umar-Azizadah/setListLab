@@ -21,6 +21,7 @@ public class FixtureWorkerMain {
                 case "Middle one", "Middle two" -> CatalogResolution.resolved(240000);
                 case "Cut me" -> CatalogResolution.resolved(170000);
                 case "Equal" -> CatalogResolution.resolved(240000);
+                case "Estimate" -> CatalogResolution.estimated(1000);
                 case "Slow" -> {
                     try { Thread.sleep(2000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
                     yield CatalogResolution.resolved(1000);

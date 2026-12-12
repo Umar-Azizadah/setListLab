@@ -102,10 +102,13 @@ public final class WireCodec {
         if (!node.path("entries").isArray() || !node.path("removalEntryIds").isArray()) throw invalid("result","Expected resolution and removal arrays.");
         var resolutions = new ArrayList<TrackResolution>();
         for (JsonNode entry : node.path("entries")) {
-            fields(entry,Set.of("entryId","status","durationMs","reason"));
+            fields(entry,entry.has("multipleMatchEstimate")
+                    ? Set.of("entryId","status","durationMs","reason","multipleMatchEstimate")
+                    : Set.of("entryId","status","durationMs","reason"));
             resolutions.add(new TrackResolution(uuid(entry.path("entryId"),"entryId"),
                     ResolutionStatus.valueOf(text(entry,"status")),nullableInteger(entry,"durationMs"),
-                    nullableEnum(entry,"reason",UnresolvedReason.class)));
+                    nullableEnum(entry,"reason",UnresolvedReason.class),
+                    entry.has("multipleMatchEstimate") && bool(entry,"multipleMatchEstimate")));
         }
         var removals = new ArrayList<UUID>();
         for (JsonNode id : node.path("removalEntryIds")) removals.add(uuid(id,"removalEntryIds"));

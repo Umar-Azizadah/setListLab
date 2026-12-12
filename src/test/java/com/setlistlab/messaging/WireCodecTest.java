@@ -69,4 +69,23 @@ class WireCodecTest {
         assertTrue(codec.recoverId(bytes,UUID.randomUUID().toString()).isEmpty());
         assertEquals(request.reportId(),codec.recoverId(bytes,request.reportId().toString()).orElseThrow());
     }
+
+    @Test void roundTripsEstimateProvenanceAndRejectsInvalidFlags() {
+        var snapshot = Fixtures.snapshot(3000,Set.of(),3);
+        var facade = new com.setlistlab.analysis.SetlistAnalysisFacade(
+                new com.setlistlab.musicbrainz.CachingTrackCatalogProxy((t,a) -> com.setlistlab.musicbrainz.CatalogResolution.estimated(1000)),
+                new com.setlistlab.analysis.ExhaustiveCutSelectionStrategy());
+        var report = facade.analyze(snapshot);
+        var event = codec.readBody(codec.writeEvent(AnalysisEvent.completed(UUID.randomUUID(),report)));
+        assertTrue(codec.readEvent(event,snapshot).result().entries().stream().allMatch(TrackResolution::multipleMatchEstimate));
+        var entry = (ObjectNode)event.path("result").path("entries").get(0);
+        entry.put("multipleMatchEstimate","true");
+        assertThrows(InvalidInputException.class,() -> codec.readEvent(event,snapshot));
+        entry.remove("multipleMatchEstimate");
+        assertFalse(codec.readEvent(event,snapshot).result().entries().get(0).multipleMatchEstimate());
+        assertThrows(IllegalArgumentException.class,() -> new TrackResolution(snapshot.entries().get(0).entryId(),
+                ResolutionStatus.UNRESOLVED,null,UnresolvedReason.AMBIGUOUS,true));
+        assertThrows(IllegalArgumentException.class,() -> new com.setlistlab.musicbrainz.CatalogResolution(
+                ResolutionStatus.UNRESOLVED,null,UnresolvedReason.AMBIGUOUS,true));
+    }
 }

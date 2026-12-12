@@ -2,25 +2,29 @@
 
 ## Status and boundaries
 
-Overall scope, architecture, analysis rules, seven patterns, and the simplifications below are approved. This is CS3560 Part 2, a separate application and repository from BytePets. **Checkpoints 2–6 are complete; stop before Checkpoint 7 until explicitly requested.** The supplied behavior/contracts remain the baseline. Both approved internal refactorings and their affected UML updates are complete, with actual before/after and regression evidence in [refactoring.md](refactoring.md). `part2-initial` preserves the initial version unchanged. `part2-final` and final video/submission work remain pending; initial verification remains in [testing.md](testing.md).
+Overall scope, architecture, analysis rules, seven patterns, and the simplifications below are approved. This is CS3560 Part 2, separate from BytePets. **Checkpoint 7 final verification is complete within the requested scope; stop for review.** The supplied behavior/contracts remain the baseline. Both approved refactorings and affected UML updates are complete, with actual before/after and regression evidence in [refactoring.md](refactoring.md). `part2-initial` is unchanged. The video, submission and `part2-final` remain pending. This checkpoint makes documentation changes only, with no commit, push or tag.
 
 ## Assignment requirements and evidence
 
 The local source is `docs/assignment/CS_2026_Final.docx`; it must remain outside public Git history. The following are professor requirements applicable to Part 2, not additional product features.
 
-| Requirement                                                                   | Planned evidence                                                                                                            |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Different, complete distributed application                                   | Setlist Lab context; independently runnable REST and worker processes                                                       |
-| Boundaries, communication, data responsibilities, architectural justification | Architecture specification, Component and Sequence diagrams, running message-flow demonstration                             |
-| Seven design patterns, code locations, and reasons                            | Approved patterns below; actual source links and justifications in `patterns.md`                                            |
-| At least one open public API call                                             | Real worker call to MusicBrainz, separately verified from fixture tests                                                     |
-| A custom REST API                                                             | Analysis submission and report retrieval endpoints                                                                          |
-| Kafka or RabbitMQ                                                             | RabbitMQ request and event queues                                                                                           |
-| Context, requirements, use cases, UML, architecture, actual AI prompts        | Reviewed specifications, three PlantUML diagrams, actual prompt log                                                         |
-| Unit and acceptance tests                                                     | Essential JUnit 5 tests and recorded acceptance results                                                                     |
-| Refactor generated application; explain improvement and final flow            | User-directed refactoring after the initial version; before/after references, regression evidence, code/message walkthrough |
-| GitHub source and reproducible setup instructions                             | Repository link; verified README commands and prerequisites                                                                 |
-| Video explaining application, implementation, patterns, and refactoring       | Part 2 segment targeting 8–9 minutes                                                                                        |
+Final audit, December 12, 2026: the original local assignment was reread. Application source is existing commit `42c6401347448deb16788fdecce0a20e83eee6e1`. Passing evidence is reused where source is unchanged; this is not a claim of a new full test run.
+
+| Requirement | Verified evidence / remaining work |
+| --- | --- |
+| Different, complete distributed application | Setlist Lab context in [requirements](requirements.md); independent RestApplication and WorkerApplication; separate-JVM acceptance passed |
+| Boundaries, communication, data responsibilities, architectural justification | [Architecture and final code flow](architecture.md), [Component](uml/component.puml) and [Sequence](uml/sequence.puml); async queued-work demonstration verified |
+| Seven design patterns, code locations, and reasons | All seven verified in current source; [participants, source links, rationale and checks](patterns.md), [Class diagram](uml/class.puml) |
+| At least one open public API call | Separate live MusicBrainz smoke and normal packaged-worker full-flow success recorded in [testing](testing.md); actual ambiguity remained unresolved. Later upstream failures are also recorded |
+| A custom REST API | AnalysisController implements POST /api/analyses and GET /api/reports/{reportId}; strict validation, HTTP and asynchronous outcomes covered by boundary/distributed tests |
+| Kafka or RabbitMQ | Durable analysis.requests/analysis.events, persistent correlated JSON, mandatory publisher confirms and manual acknowledgements; real-broker stopped-worker and publication-failure acceptance passed |
+| Context, requirements, use cases, UML, architecture, actual AI prompts | Reviewed [requirements](requirements.md), [use cases](use-cases.md), [criteria](acceptance-criteria.md), [architecture](architecture.md), three UML sources, [UI](ui-design.md), [actual prompts](ai/prompts.md) |
+| Unit and acceptance tests | Post-refactoring 111 deterministic Java cases passed; three opt-in cases skipped by ordinary build; real two-JVM broker acceptance passed separately. Earlier five JS checks and browser acceptance remain applicable; [results and limits](testing.md) |
+| Refactor generated application; explain improvement and final flow | Two developer-approved changes, immutable before/after source references, benefits and regressions in [refactoring](refactoring.md); final walkthrough in architecture |
+| GitHub source and reproducible setup instructions | [Repository](https://github.com/Umar-Azizadah/setListLab), [README](../README.md). Local HEAD and cached origin/main both point to 42c6401; a current remote lookup could not resolve github.com, so remote availability is unverified. New audit documentation remains local by instruction |
+| Video explaining application, implementation, patterns, and refactoring | **Incomplete:** no recording or submission link supplied. Use the Part 2 outline below; demonstrate the running system and explain code, decisions, patterns and both refactorings |
+
+No remaining application implementation requirement was identified. Final submission is incomplete until the video and required submission links are provided; Part 1 and the combined recording have not been audited here. The user-selected `part2-final` tag is absent and deliberately deferred, not an explicit professor requirement. The assignment remains ignored and absent from tracked files/history. No credentials or assignment content were added to the final documentation.
 
 The assignment asks for a 5–10 minute Part 2 explanation and a combined submission video with clearly labeled Part 1/Part 2 segments, each under 10 minutes and total no more than 20 minutes. Only Part 2 work belongs here.
 
@@ -43,7 +47,7 @@ Exclude accounts, playback, imports, databases, extra screens, frontend framewor
 
 ## Architecture, ownership, and setup
 
-Use **one Maven project with two independently runnable entry points**, organized into packages such as `contracts`, `rest`, `worker`, `analysis`, and `musicbrainz`. REST and worker run in separate JVMs; neither starts the other. Keep Spring configuration scoped to each entry point; the worker runs without a web server. Later packaging should provide two independently launchable artifacts from the same project, for example classified executable JARs, without introducing Maven modules.
+Use **one Maven project with two independently runnable entry points**, organized into `contracts`, `rest`, `worker`, `analysis`, `musicbrainz` and shared `messaging` packages. REST and worker run in separate JVMs; neither starts the other. Spring configuration is scoped to each entry point; the worker runs without a web server. Packaging provides separate `-rest.jar` and `-worker.jar` executable artifacts without Maven modules.
 
 Recommended stack: Java 25, a pinned compatible stable Spring Boot release, Spring Web for REST, Spring AMQP for RabbitMQ, Java HTTP client, the framework JSON mapper, JUnit 5, PlantUML, Git/GitHub, and IntelliJ. Pin compatible versions at the authorized scaffold checkpoint and ensure tests use JUnit 5. Serve plain HTML/CSS/JavaScript from REST, with same-origin `fetch` calls and approximately one-second report polling. No Node build is needed.
 
@@ -92,15 +96,15 @@ Essential failure handling:
 - Duplicate/delayed events: ignore repeated starts and preserve the first terminal result; never regress terminal status. Do not claim exactly-once execution.
 - Malformed messages: log and reject without requeue. If a valid report ID can safely be recovered, report failure when publishing is possible. Otherwise diagnostics are the evidence; no poison-message recovery system is planned.
 - Unknown event report ID after REST restart: log and acknowledge; do not reconstruct lost reports.
-- HTTP timeout/network/server failure: no automatic HTTP retry mechanism. Mark affected entries unavailable and retain partial runtime. If no lookup can complete due to an operational outage, produce Failed. User edits or resubmits after the issue is resolved.
+- HTTP timeout/network/server failure: the subsequent user-approved reliability fix permits at most two rate-limited transient retries with bounded waits/Retry-After handling as specified in architecture. If attempts still fail, retain partial runtime; all-outage produces Failed. User resubmission creates a new report. No broker retries or framework are added.
 
 ## MusicBrainz boundary
 
 Use `https://musicbrainz.org/ws/2/recording/` with JSON and a fielded title/artist search. Escape Lucene query syntax, then URL-encode. No API key or authentication is needed for ordinary public metadata reads. Compare normalized case, Unicode, and whitespace, retaining meaningful version text such as live/remix. Deduplicate returned results by MBID internally; an ID may be stored internally but is never user-selectable.
 
-Auto-resolve only one eligible exact title/artist match. Multiple eligible recordings are ambiguous; search rank alone does not prove identity. A truncated result set cannot establish uniqueness: conservatively leave the entry unresolved. Use a bounded search response (proposed limit 25), with no catalog browsing or fallback search pipeline. Missing/null/nonpositive lengths are unavailable; never invent them. Lengths are milliseconds and recording metadata provides an estimate rather than a promise about a live performance.
+Resolve one eligible exact title/artist match normally. Approved after Checkpoint 7: multiple exact matches may yield a runtime estimate using the longest duration when all exact-match lengths are valid and their total spread is at most 2000ms. Display the duration normally, with no per-row explanation per the subsequent user request. Otherwise ambiguity stays unresolved. Search rank does not establish identity; incomplete results remain unresolved. The detailed rule and additive result flag are canonical in [architecture](architecture.md). Use a bounded response of 25, no catalog browsing or fallback search pipeline. Missing/null/nonpositive lengths are unavailable; never invent them. Lengths are milliseconds and metadata estimates recorded runtime, not a live performance guarantee.
 
-Apply a worker-wide limiter to every outgoing request: no more than one per second, with a small spacing margin (for example 1.1 seconds). Supply a meaningful `User-Agent` such as `SetlistLab/0.1 (real project URL or contact email)`, JSON identification, and basic connect/request timeouts (proposed 5 seconds). Treat throttling, blocking, and other unsuccessful responses as clear lookup failures; do not retry automatically.
+Apply a worker-wide limiter to every outgoing attempt: at least 1.1 seconds apart. Supply meaningful User-Agent/JSON identification, ten-second connection and fifteen-second response timeouts. Use the user-approved bounded transient retry policy in [architecture](architecture.md); permanent errors and invalid metadata remain immediate lookup failures. No automatic report resubmission.
 
 The Proxy implements the same catalog interface as the Adapter. Use a small access-ordered in-memory map with a fixed maximum (proposed 100 successful resolutions), keyed by normalized title/artist. Evict the least recently used entry; no Redis, disk cache, expiry scheduler, or cache library. Do not cache ambiguity, missing data, or operational failures as successful matches.
 
@@ -108,17 +112,17 @@ Verified references: [MusicBrainz API](https://musicbrainz.org/doc/MusicBrainz_A
 
 ## Seven patterns
 
-| Pattern  | Proposed roles                                                                     | Purpose                                                                                                    |
+| Pattern  | Implemented roles                                                                  | Purpose                                                                                                    |
 | -------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Adapter  | `TrackCatalog`, `MusicBrainzAdapter`                                               | Convert external responses into internal resolutions; isolate API details                                  |
 | Proxy    | `CachingTrackCatalogProxy implements TrackCatalog`                                 | Bound and cache successful lookups while delegating misses                                                 |
-| Command  | `AnalyzeSetlistCommand`; worker consumer invokes it; facade receives work          | Encapsulate execution of one immutable analysis request; JSON remains data, not serialized executable code |
+| Command  | `AnalyzeSetlistCommand`; `AnalysisJobProcessor` invokes it; Facade receives work | Encapsulate execution of one immutable analysis request; JSON remains data, not serialized executable code |
 | State    | `ReportContext`, `ReportState`, Queued/Processing/Completed/Failed implementations | Encapsulate legal transitions and terminal-state behavior; more than an enum                               |
 | Strategy | `CutSelectionStrategy`, `ExhaustiveCutSelectionStrategy`                           | Separate exact optimization from orchestration; one production strategy is enough                          |
 | Builder  | `AnalysisReport.Builder`                                                           | Construct consistent immutable reports; prohibit cuts when unresolved entries exist                        |
 | Facade   | `SetlistAnalysisFacade`                                                            | Coordinate lookups, totals, strategy, and report construction without absorbing their logic                |
 
-Concrete names/relationships will follow the reviewed Class diagram. Do not add artificial algorithms or abstractions merely to demonstrate a pattern.
+Concrete names/relationships follow the reviewed Class diagram. Current source links and evidence are canonical in [patterns.md](patterns.md). No artificial algorithms or abstractions were added merely to demonstrate a pattern.
 
 ## Design specification checkpoint and documentation
 

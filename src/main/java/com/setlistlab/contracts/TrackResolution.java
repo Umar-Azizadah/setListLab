@@ -4,7 +4,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 public record TrackResolution(UUID entryId, ResolutionStatus status, Long durationMs,
-                              UnresolvedReason reason) {
+                              UnresolvedReason reason, boolean multipleMatchEstimate) {
+    public TrackResolution(UUID entryId, ResolutionStatus status, Long durationMs, UnresolvedReason reason) {
+        this(entryId, status, durationMs, reason, false);
+    }
     public TrackResolution {
         Objects.requireNonNull(entryId, "entryId is required");
         Objects.requireNonNull(status, "status is required");
@@ -12,7 +15,7 @@ public record TrackResolution(UUID entryId, ResolutionStatus status, Long durati
             if (durationMs == null || durationMs <= 0 || reason != null) {
                 throw new IllegalArgumentException("Resolved entries require a positive duration and no reason");
             }
-        } else if (durationMs != null || reason == null) {
+        } else if (durationMs != null || reason == null || multipleMatchEstimate) {
             throw new IllegalArgumentException("Unresolved entries require a reason and no duration");
         }
     }

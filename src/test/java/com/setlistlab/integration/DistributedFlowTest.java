@@ -35,6 +35,11 @@ class DistributedFlowTest {
             System.out.println("BROKER PASS: queued with worker stopped -> same report completed; persistent JSON correlation; 15:10 -> 12:20; requests acknowledged");
 
             var partial = apps.terminal(apps.submit(apps.snapshot(780000,"Opener","Ambiguous","Missing")));
+            var estimated = apps.terminal(apps.submit(apps.snapshot(2000,"Estimate","Estimate","Estimate")));
+            assertEquals("CUTS_SUGGESTED",estimated.path("result").path("outcome").asText());
+            assertEquals(3000,estimated.path("result").path("knownRuntimeMs").longValue());
+            assertEquals(2000,estimated.path("result").path("resultingRuntimeMs").longValue());
+            estimated.path("result").path("entries").forEach(entry -> assertTrue(entry.path("multipleMatchEstimate").booleanValue()));
             assertEquals("UNRESOLVED_TRACKS",partial.path("result").path("outcome").asText());
             assertEquals(260000,partial.path("result").path("knownRuntimeMs").longValue());
             assertTrue(partial.path("result").path("removalEntryIds").isEmpty());

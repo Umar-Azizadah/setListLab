@@ -37,7 +37,7 @@ Processor --> Worker : terminal event value
 Command --> Analysis : analyze snapshot
 Analysis --> Cache : TrackCatalog
 Cache --> Adapter : delegate misses
-Adapter --> MB : HTTPS recording search / JSON\nidentified; >=1.1s spacing; 5s timeouts
+Adapter --> MB : HTTPS recording search / JSON\nidentified; >=1.1s spacing on every attempt\n10s connect / 15s response; max 2 transient retries
 Worker --> ResultPublisher : Started / Completed / Failed
 ResultPublisher --> Events : AMQP JSON; correlationId = reportId
 Events --> Consumer : AMQP delivery / manual ack
