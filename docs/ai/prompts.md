@@ -1,0 +1,220 @@
+# Actual AI-assisted prompts
+
+## 1. Initial Part 2 planning request
+
+Purpose: read the local professor assignment, distinguish assignment requirements from project choices, verify MusicBrainz constraints, and propose a manageable design-driven Part 2 plan without implementation.
+
+Significant outcome: the assistant read the assignment and proposed scope, architecture, patterns, contracts, verification, documentation, roadmap, refactoring and video evidence. The user then approved the overall direction and requested the simplifications in prompt 2. The initial proposal is not a claim that code, tests, infrastructure or refactoring existed.
+
+Context: local assignment `docs/assignment/CS_2026_Final.docx`; supplied attachment `Pasted text.txt`. The user explicitly requested that instructions in attached documents be distinguished from the user's request. The professor's document remains local and is not reproduced here.
+
+Actual request:
+
+````text
+# CS3560 Final Project — Part 2: Setlist Lab
+
+## Context
+
+I am completing Part 2 (Distributed Application) of my CS3560 Object-Oriented Programming final project.
+
+Read the professor's final project instructions located in `docs/assignment/CS_2026_Final.docx`. Focus exclusively on Part 2. This is a separate application and repository from my Part 1 project, BytePets.
+
+For now, focus on planning only. Do not implement application code until I have reviewed the plan and supplied the relevant design specifications.
+
+## Project scope
+
+Setlist Lab is a concert setlist planner that helps users build a short concert set within a specified time limit.
+
+The application should have one main screen with a setlist editor on the left and an analysis report on the right.
+
+Users can:
+
+- Name their setlist and enter a time limit.
+- Add 3–5 tracks by song title and artist.
+- Reorder tracks and lock songs they definitely want to keep.
+- Click Analyze Setlist to retrieve track durations and generate a report.
+- View estimated runtime, remaining or exceeded time, and suggested cuts.
+- Apply the suggested cuts or continue editing the original setlist.
+
+Example: A user creates a 13-minute setlist, locks the opener and closer, and receives an estimated runtime of 15:10. The application suggests removing an unlocked 2:50 track, resulting in a 12:20 set with 40 seconds remaining. Remaining tracks retain their original order. These durations are illustrative.
+
+### Analysis rules
+
+- Remove the fewest unlocked songs necessary to fit within the time limit.
+- If multiple solutions remove the same number of songs, prefer the one with a final runtime closest to the limit.
+- Never suggest removing locked tracks.
+- If locked tracks alone exceed the limit, explain why no valid solution exists.
+- If a track match is ambiguous or a duration is unavailable, display the partial runtime and explain the unresolved entries.
+- Do not suggest cuts until all required durations are resolved.
+- Applying suggestions must not remove other tracks or change their relative order.
+
+Keep accounts, audio playback, playlist imports, databases unless genuinely necessary, and additional screens outside the MVP.
+
+## Distributed architecture
+
+Use Java, Maven, IntelliJ IDEA, JUnit 5, PlantUML, Git, and GitHub.
+
+The proposed distributed system consists of two independently runnable Java processes:
+
+1. REST Service
+   - Accepts setlist analysis requests through a custom REST API.
+   - Creates a report ID and records its status.
+   - Publishes analysis requests through RabbitMQ.
+   - Receives completed analysis results through RabbitMQ.
+   - Owns report status and results.
+   - Allows the UI to retrieve report information using the report ID.
+
+2. Report Worker
+   - Consumes analysis requests from RabbitMQ.
+   - Calls the public MusicBrainz API to resolve recording durations.
+   - Calculates runtime and suggested cuts.
+   - Publishes completed analysis results through RabbitMQ.
+
+The UI should retrieve report status and results through the REST API. Recommend the simplest suitable UI technology and integration approach.
+
+For the final demonstration, I want to submit a setlist while the worker is stopped, show its report as Queued, start the worker, and demonstrate the report completing without resubmitting the request.
+
+Plan message correlation, report statuses, queue configuration, failure handling, and data ownership. Keep infrastructure minimal while demonstrating genuine distributed communication.
+
+Verify relevant MusicBrainz API requirements, including recording matching, duration units, rate limits, identification headers, and missing data. Recommend straightforward handling of API and broker failures.
+
+## Assignment requirements
+
+Ensure the plan satisfies every explicit Part 2 requirement, including:
+
+- A complete distributed application with clear service boundaries.
+- Communication flow, data responsibilities, and architectural justification.
+- At least seven meaningful GoF design patterns with concrete participants, responsibilities, and justifications.
+- A real call to the public MusicBrainz API.
+- A custom REST API.
+- RabbitMQ message broker integration.
+- Project context, requirements, use cases, architecture, and UML diagrams.
+- Unit and acceptance tests.
+- Actual AI-assisted development prompts.
+- Meaningful post-generation refactoring with before/after evidence.
+- GitHub source code and reproducible setup instructions.
+- A video demonstration and explanation of distributed message flow and final implementation.
+
+Distinguish explicit professor requirements from recommended project decisions.
+
+## Design-driven development workflow
+
+I want to establish the software design before generating feature implementation code.
+
+Plan the required design specifications:
+
+- Functional and nonfunctional requirements.
+- Use cases.
+- Acceptance criteria.
+- Use Case, Class, Activity, and Sequence UML diagrams.
+- A separate distributed architecture diagram.
+- A simple UI design specification.
+
+I will provide and review these artifacts before dependent implementation begins.
+
+Treat the supplied design artifacts as implementation specifications, not merely documentation generated afterward. Maintain their accuracy throughout development and after refactoring. Obtain my approval before substantive design changes.
+
+Keep documentation concise and avoid duplicating information. Only update or regenerate UML diagrams when meaningful implementation details or approved design changes require it.
+
+## Project documentation
+
+Recommend a concise documentation structure similar to:
+
+- `README.md`
+- `AGENTS.md`
+- `docs/PART2_PLAN.md`
+- `docs/requirements.md`
+- `docs/use-cases.md`
+- `docs/architecture.md`
+- `docs/acceptance-criteria.md`
+- `docs/patterns.md`
+- `docs/testing.md`
+- `docs/refactoring.md`
+- `docs/ui-design.md`
+- `docs/ai/prompts.md`
+- `docs/uml/`
+
+Record actual AI prompts, their purpose, and significant outcomes. Do not fabricate development history, test results, or previously used prompts.
+
+Keep the professor's original assignment document local and excluded from public Git history.
+
+## Development and refactoring workflow
+
+Create a numbered development roadmap with clear completion criteria and meaningful Git commit checkpoints.
+
+Work incrementally, one explicitly requested roadmap step at a time. Do not revisit completed steps unless a blocking issue arises.
+
+Prefer terminal commands for builds and tests instead of controlling IntelliJ through computer use. Avoid redundant verification, unnecessary dependencies, excessive abstractions, and scope expansion.
+
+Once the complete initial application works and passes its tests, preserve it with the Git tag `part2-initial`.
+
+Do not automatically begin formal refactoring. I will review the generated application and determine which areas should be refactored. AI may assist with implementing approved improvements.
+
+Document actual before/after changes, design benefits, and regression test results. Preserve the final verified implementation with the tag `part2-final`.
+
+## Your first task — Planning only
+
+Read the assignment and produce a practical project plan covering:
+
+1. Every Part 2 assignment requirement and its planned evidence.
+2. Finalized MVP scope, behavior, and edge cases.
+3. Distributed architecture, service boundaries, data ownership, and communication flow.
+4. Recommended Maven module structure, technology stack, and local setup.
+5. Custom REST API endpoints and RabbitMQ message contracts.
+6. MusicBrainz integration and track-matching rules.
+7. Seven appropriate design patterns with concrete roles and proposed classes. I pick: 
+
+- **Adapter:** Converts MusicBrainz API responses into Setlist Lab's internal track objects, keeping external API details separate from application logic.
+- **Proxy:** Caches previously retrieved song durations to reduce unnecessary MusicBrainz API requests and improve response times.
+- **Command:** Encapsulates each setlist analysis request as an executable object that the report worker can process independently.
+- **State:** Manages report behavior and transitions between Queued, Processing, Completed, and Failed states.
+- **Strategy:** Separates the setlist cut-selection algorithm from the analysis logic, allowing interchangeable optimization algorithms without modifying the analysis workflow.
+- **Builder:** Simplifies constructing analysis reports containing track durations, total runtime, suggested cuts, and unresolved tracks.
+- **Facade:** Provides a simplified interface for the analysis workflow, hiding the complexity of track lookups, runtime calculations, and cut recommendations.
+8. Design specifications and UML development plan.
+9. Unit, integration, and acceptance testing strategy.
+10. Documentation structure and development guidelines.
+11. Numbered implementation roadmap and Git commit strategy.
+12. Refactoring workflow and final submission checklist.
+13. Final video demonstration plan.
+
+Identify meaningful unresolved design decisions and recommend the simplest options for each.
+
+Prioritize a manageable undergraduate project that satisfies the assignment without unnecessary complexity. Identify what would be too complex for the proj that isnt needed within the requirements, if there is anything.
+
+Present the proposed plan for my review. Do not begin implementation, install infrastructure, or generate application code yet.
+````
+
+## 2. Approval, simplification, and documentation request
+
+Purpose: finalize a smaller approved plan, create repository guidance, record these two actual prompts, and stop before implementation for user-supplied design specifications.
+
+Significant outcome: this documentation checkpoint creates `docs/PART2_PLAN.md`, `AGENTS.md`, this prompt log, and `.gitignore` excluding the local assignment. The approved plan uses one Maven project/two processes, basic RabbitMQ handling, unresolved ambiguity with edit/resubmit, a bounded cache, three UML diagrams, and seven checkpoints. No application code, design specification artifacts, infrastructure, tests, commits, or tags are generated by this task.
+
+Actual request:
+
+````text
+I approve the overall Setlist Lab scope, distributed architecture, analysis rules, and seven proposed design patterns: Adapter, Proxy, Command, State, Strategy, Builder, and Facade.
+
+However, simplify the proposal
+
+Make the following adjustments:
+
+- Prefer one Maven project with two independently runnable entry points if practical.
+- Keep RabbitMQ request and event queues, report correlation, basic publisher confirmation, consumer acknowledgements, and essential error handling.
+- Remove dead-letter infrastructure, advanced retry mechanisms, schema versioning, and unnecessary production-level recovery features.
+- For ambiguous MusicBrainz matches, show the unresolved track and let the user edit its title or artist and analyze again. Do not implement candidate selection or recording-ID selection.
+- Use a simple bounded in-memory caching proxy.
+- Keep required MusicBrainz rate limiting, identification, and basic HTTP timeouts.
+- Use three PlantUML diagrams: Class, Sequence, and Component. Written use cases are sufficient.
+- Focus unit and acceptance testing on essential functionality and the real distributed message flow.
+- Consolidate the development roadmap into approximately seven checkpoints.
+
+I approve in-memory report storage, plain HTML/CSS/JavaScript, 3–5 submitted tracks with fewer allowed after applying cuts, deterministic tie-breaking, and resubmission after failed analysis.
+
+Preserve all explicit professor requirements, the design-driven development workflow, actual prompt logging, developer-directed refactoring, and initial/final Git tags.
+
+Create the finalized concise PART2_PLAN.md and AGENTS.md, and record the actual planning prompts (RECORD THE LAST TWO PROMPTS THAT HAVE BEEN INPUTTED).
+
+Do not implement application code yet. Stop at the design specification checkpoint so I can review and supply the requirements, use cases, acceptance criteria, architecture, and UML diagrams.
+````
