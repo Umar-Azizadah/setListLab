@@ -1,2 +1,9 @@
 # Keep the professor's original assignment local.
 /docs/assignment/
+
+# Build output, local tools and verification logs.
+/target/
+/.cache/
+/.env
+/.idea/
+*.iml

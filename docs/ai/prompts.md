@@ -218,3 +218,16 @@ Create the finalized concise PART2_PLAN.md and AGENTS.md, and record the actual 
 
 Do not implement application code yet. Stop at the design specification checkpoint so I can review and supply the requirements, use cases, acceptance criteria, architecture, and UML diagrams.
 ````
+
+## 3. Supplied specification review and Java 25 scaffold
+
+Purpose: review the supplied Checkpoint 2 design baseline, then complete only Checkpoint 3 with Java 25 and compatible dependencies.
+
+Significant outcome: reviewed all supplied specifications without blocking contradictions; created one Maven project with separately packaged REST and non-web worker entry points, pinned wrapper/dependencies, RabbitMQ Compose setup and queue declaration, configuration and README. A clean Java 25 build succeeded with no test sources yet. Independent JVM startup, no worker HTTP listener, REST loopback binding and both durable queues were verified. Startup corrections and limitations are recorded in `docs/testing.md`. Local credentials and verification logs remain ignored. The supplied UML was unchanged; no feature implementation, live MusicBrainz call, formal refactoring, commit, or tag was performed. Work stops before Checkpoint 4.
+
+Actual request (whitespace normalized):
+
+````text
+Proceed with Checkpoint 2 of PART2_PLAN.md.
+I have added supplied design specifications, including the requirements, use cases, acceptance criteria, architecture, UI design, and three UML diagrams. Proceed with Checkpoint 3 of PART2_PLAN.md. Follow the approved design specifications and AGENTS.md. Use Java 25 and compatible dependencies. Stop after completing Checkpoint 3.
+````

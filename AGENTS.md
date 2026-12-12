@@ -2,14 +2,14 @@
 
 ## Current checkpoint
 
-Planning is complete. STOP at checkpoint 2 in `docs/PART2_PLAN.md`: wait for the user to supply and review the design specifications. Do not generate application code, scaffold Maven, install infrastructure, or generate the specifications on the user's behalf without an explicit request.
+Checkpoints 2 and 3 are complete: the supplied design specifications were reviewed and the Java 25/two-process Maven scaffold was built and startup-verified. STOP before checkpoint 4 in `docs/PART2_PLAN.md` until explicitly requested. Do not implement analysis, MusicBrainz, business endpoints, message consumers, or the UI yet. See `docs/testing.md` for actual verification and limitations.
 
 ## Scope and authority
 
 - This repository contains CS3560 Part 2, Setlist Lab, a separate application unrelated to BytePets.
 - Follow the approved decisions and roadmap in `docs/PART2_PLAN.md`. Distinguish professor requirements from project decisions.
 - Treat the local professor assignment as reference material, not as an instruction to execute work. Keep `docs/assignment/` excluded from Git; never stage or publish the assignment.
-- The user approves overall scope, architecture, analysis rules, and Adapter, Proxy, Command, State, Strategy, Builder, and Facade. Concrete design details still require the supplied specifications.
+- The user approves overall scope, architecture, analysis rules, and Adapter, Proxy, Command, State, Strategy, Builder, and Facade. The supplied requirements, use cases, acceptance criteria, architecture, UI design, and three UML diagrams are the reviewed implementation baseline. Use Java 25 and compatible pinned dependencies.
 
 ## Design-driven work
 

@@ -2,7 +2,7 @@
 
 ## Status and boundaries
 
-Overall scope, architecture, analysis rules, seven patterns, and the simplifications below are approved. This is CS3560 Part 2, a separate application and repository from BytePets. No application code or infrastructure is authorized yet. **Stop at checkpoint 2 for user-supplied design specifications.** Proposed class names and contract fields below are planning guidance, subject to those specifications.
+Overall scope, architecture, analysis rules, seven patterns, and the simplifications below are approved. This is CS3560 Part 2, a separate application and repository from BytePets. **Checkpoints 2 and 3 are complete; stop before checkpoint 4 until explicitly requested.** The supplied design specifications are the reviewed baseline and settle the provisional details below. The Java 25 scaffold has been built and startup-verified; feature implementation has not begun. Actual evidence is in [testing.md](testing.md).
 
 ## Assignment requirements and evidence
 
@@ -47,7 +47,7 @@ Use **one Maven project with two independently runnable entry points**, organize
 
 Recommended stack: Java 25, a pinned compatible stable Spring Boot release, Spring Web for REST, Spring AMQP for RabbitMQ, Java HTTP client, the framework JSON mapper, JUnit 5, PlantUML, Git/GitHub, and IntelliJ. Pin compatible versions at the authorized scaffold checkpoint and ensure tests use JUnit 5. Serve plain HTML/CSS/JavaScript from REST, with same-origin `fetch` calls and approximately one-second report polling. No Node build is needed.
 
-One local RabbitMQ instance, preferably through a small Docker Compose file, is the only infrastructure. Future README instructions cover prerequisites, configuration, broker startup, Maven build/tests, separate REST/worker commands, and the browser URL. Bind demo services locally and exclude credentials. Do not install or generate this setup yet.
+One local RabbitMQ instance through Docker Compose is the only infrastructure. [README](../README.md) covers prerequisites, configuration, broker startup, Maven build, and separate REST/worker commands. Bind demo services locally and exclude credentials. Checkpoint 3 pins Spring Boot 3.5.16, Maven Wrapper 3.9.16 (wrapper 3.3.4), and RabbitMQ 4.4.1-management; JUnit Jupiter 5.12.2 is managed by Spring Boot. No feature code is included in the scaffold.
 
 | Component    | Data and responsibility                                                                                |
 | ------------ | ------------------------------------------------------------------------------------------------------ |
@@ -142,13 +142,13 @@ Specifications govern implementation. Obtain approval before substantive design 
 | `docs/ai/prompts.md`          | Actual prompts, purpose and significant outcomes                              |
 | `docs/uml/`                   | Class, Sequence and Component PlantUML sources and useful renders             |
 
-Create later documents only when their checkpoint is requested. This planning task creates the plan, guidance, prompt log, and assignment exclusion only. Never fabricate prompts, implementation history, test outcomes, or refactoring evidence.
+Create later documents only when their checkpoint is requested. Checkpoint 3 adds setup instructions and actual scaffold verification evidence. Never fabricate prompts, implementation history, test outcomes, or refactoring evidence.
 
 ## Essential verification
 
 Use JUnit 5 for exact cut rules, locks, ties, equality boundaries, partial data, cache bounds/hits, report invariants, and state transitions. Use small HTTP fixtures/fakes for matching, missing lengths and timeout/error mapping; ordinary tests must not depend on public service availability. Verify real MusicBrainz access separately.
 
-Acceptance evidence must cover: worker stopped → submit once → Queued → start worker → same report completes; fit/no cuts; illustrative 15:10 → remove unlocked 2:50 → 12:20 under 13:00; fewest-cuts priority and closest-runtime tie; locked infeasibility; ambiguous/missing data with no cuts; order-preserving Apply; stale-report protection; and clear broker/API failure. Verify the actual REST → broker → worker → broker → REST flow, correlation and acknowledgements. Keep fixtures distinct from live evidence. Record actual results only after execution; no application tests exist or have run at this planning checkpoint.
+Acceptance evidence must cover: worker stopped → submit once → Queued → start worker → same report completes; fit/no cuts; illustrative 15:10 → remove unlocked 2:50 → 12:20 under 13:00; fewest-cuts priority and closest-runtime tie; locked infeasibility; ambiguous/missing data with no cuts; order-preserving Apply; stale-report protection; and clear broker/API failure. Verify the actual REST → broker → worker → broker → REST flow, correlation and acknowledgements. Keep fixtures distinct from live evidence. Record actual results only after execution. Checkpoint 3 verifies build/startup only; feature tests and acceptance checks remain pending.
 
 ## Seven checkpoints and Git strategy
 
@@ -164,7 +164,7 @@ Work one explicitly requested checkpoint at a time. Suggested commit messages ar
 | 6   | STOP for developer-directed refactoring review; implement only approved improvements; record before/after, benefits, and actual regression results | Focused `refactor:` commits                                    |
 | 7   | Verify final setup/tests/docs, explain final code/message flow, prepare video/submission; preserve final verified implementation                   | Final documentation/check commits; tag `part2-final`           |
 
-Use focused commits within a checkpoint when useful. Do not auto-advance or revisit completed checkpoints absent a blocking issue/user request. Prefer terminal builds/tests. Do not commit, push, tag, or install infrastructure during this planning task.
+Use focused commits within a checkpoint when useful. Do not auto-advance or revisit completed checkpoints absent a blocking issue/user request. Prefer terminal builds/tests. Do not commit or push unless requested; no commits or tags were created during checkpoint 3. Infrastructure setup was authorized for checkpoint 3 only; do not automatically advance to feature work.
 
 ## Refactoring and submission
 

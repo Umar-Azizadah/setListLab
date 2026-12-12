@@ -1,0 +1,16 @@
+package com.setlistlab.worker;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+/** Independently launched non-web process; analysis consumers come later. */
+@SpringBootApplication
+public class WorkerApplication {
+    public static void main(String[] args) {
+        SpringApplication application = new SpringApplication(WorkerApplication.class);
+        application.setWebApplicationType(WebApplicationType.NONE);
+        application.setAdditionalProfiles("worker");
+        application.run(args);
+    }
+}

@@ -1,6 +1,6 @@
 # Setlist Lab requirements
 
-Checkpoint 2 design baseline, prepared for user review. Implementation remains gated by that review. Scope and assignment/project distinctions remain canonical in [the approved plan](PART2_PLAN.md); interfaces and concrete limits are in [architecture](architecture.md).
+Checkpoint 2 design baseline, supplied by the user and reviewed before the authorized Checkpoint 3 scaffold. Feature implementation remains gated by an explicit Checkpoint 4 request. Scope and assignment/project distinctions remain canonical in [the approved plan](PART2_PLAN.md); interfaces and concrete limits are in [architecture](architecture.md).
 
 ## Context
 

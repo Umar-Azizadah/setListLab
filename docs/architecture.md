@@ -1,6 +1,6 @@
 # Architecture and contracts
 
-Checkpoint 2 specification under the [approved plan](PART2_PLAN.md). Concrete bounds and field names below settle the plan's proposed details; they require baseline review before implementation. [Class](uml/class.puml), [Sequence](uml/sequence.puml), and [Component](uml/component.puml) diagrams describe this design.
+Reviewed Checkpoint 2 specification under the [approved plan](PART2_PLAN.md). Concrete bounds and field names below settle the plan's proposed details. [Class](uml/class.puml), [Sequence](uml/sequence.puml), and [Component](uml/component.puml) diagrams describe the full target design; only startup/configuration is implemented at Checkpoint 3. Actual evidence is in [testing](testing.md).
 
 ## Processes and ownership
 
@@ -8,7 +8,7 @@ One Maven project uses Java 25, a compatible pinned stable Spring Boot release s
 
 Browser owns the editable draft, monotonically increasing revision and current submission token. REST owns report IDs, immutable snapshots and thread-safe in-memory `ReportContext` records. Worker owns analysis and its duration cache, with no report repository. RabbitMQ transports work/events; it is not the report status authority. MusicBrainz owns external recording metadata. No process directly invokes the other process's Java objects.
 
-REST keeps records for its lifetime; restart loses them. The stopped-worker demonstration must keep REST running. No queue-wait timeout, persistence layer, browser persistence, or restart recovery is promised. One local broker is sufficient; services bind locally with credentials supplied by configuration, never source-controlled. No setup or infrastructure is created at this checkpoint.
+REST keeps records for its lifetime; restart loses them. The stopped-worker demonstration must keep REST running. No queue-wait timeout, persistence layer, browser persistence, or restart recovery is promised. One local broker is sufficient; services bind locally with credentials supplied by configuration, never source-controlled. Checkpoint 3 setup commands are in [README](../README.md).
 
 ## Input and JSON conventions
 
