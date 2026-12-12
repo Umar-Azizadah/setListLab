@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Setlist Lab</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main class="workspace">
+    <header class="page-header">
+      <p class="eyebrow">MAKE EVERY MINUTE COUNT</p>
+      <h1>Setlist Lab<span class="accent">.</span></h1>
+      <p class="intro">Build your set. Check the timing. Keep the songs that matter.</p>
+      <p class="caveat">Recorded durations are estimates. Applause, breaks and live arrangements are not included.</p>
+    </header>
+    <div class="columns">
+      <section class="panel" aria-labelledby="editor-heading">
+        <div class="panel-heading"><div><p class="eyebrow">01 / THE SET</p><h2 id="editor-heading">Your setlist</h2></div><span id="track-count" class="badge"></span></div>
+        <form id="editor" novalidate>
+          <label for="setlist-name">Setlist name</label>
+          <input id="setlist-name" name="name" placeholder="e.g. Friday night opener" maxlength="400" aria-describedby="name-error">
+          <p class="field-error" id="name-error"></p>
+          <fieldset class="time-limit"><legend>Time limit</legend>
+            <div><label for="minutes">Minutes</label><input id="minutes" type="number" inputmode="numeric" min="0" max="1440" step="1" value="13" aria-describedby="time-error"></div>
+            <div><label for="seconds">Seconds</label><input id="seconds" type="number" inputmode="numeric" min="0" max="59" step="1" value="0" aria-describedby="time-error"></div>
+          </fieldset>
+          <p class="field-error" id="time-error"></p>
+          <div class="tracks-heading"><h3>Tracks</h3><button type="button" id="add-track" class="secondary">+ Add track</button></div>
+          <p class="hint">Lock the songs you want to keep. Use the arrows to change their order.</p>
+          <div id="tracks"></div>
+          <p id="count-hint" class="hint"></p>
+          <button type="submit" id="analyze" class="primary">Analyze setlist <span aria-hidden="true">↗</span></button>
+          <p id="validation-summary" class="hint"></p>
+        </form>
+      </section>
+      <section class="panel report-panel" aria-labelledby="report-heading">
+        <div class="panel-heading"><div><p class="eyebrow">02 / THE TIMING</p><h2 id="report-heading">Analysis report</h2></div><span id="status-badge" class="badge">Ready</span></div>
+        <p id="status" role="status" aria-live="polite">Add your tracks, then analyze your setlist.</p>
+        <div id="request-error" class="notice error" role="alert" hidden></div>
+        <p id="poll-note" class="notice" hidden></p>
+        <div id="report-content"><div class="empty-state"><span class="empty-mark" aria-hidden="true">≋</span><h3>A little planning. A better set.</h3><p>Your runtime, unresolved tracks and suggested cuts will appear here.</p></div></div>
+        <button type="button" id="apply" class="primary" hidden>Apply suggestions</button>
+        <p id="apply-note" class="hint"></p>
+      </section>
+    </div>
+    <footer>SETLIST LAB <span aria-hidden="true">/</span> A focused space for your next show.</footer>
+  </main>
+</body>
+</html>

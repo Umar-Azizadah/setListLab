@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-Checkpoints 2–4 are complete: reviewed specifications, Java 25/two-process scaffold, analysis core, and MusicBrainz boundary. Deterministic tests, a separate real API smoke test, and worker wiring startup passed. STOP before checkpoint 5 in `docs/PART2_PLAN.md` until explicitly requested. Do not implement business REST endpoints, message consumers, report lifecycle storage, Command/State integration, or the UI yet. See `docs/testing.md` for actual verification and limitations.
+Checkpoints 2–5 are complete: the initial distributed application, single-screen UI, all seven patterns, tests and acceptance evidence are implemented. The verified initial version is preserved with `part2-initial` under the authorized Checkpoint 5. STOP before Checkpoint 6: the user must review the application and select formal refactoring work. Do not begin refactoring or create `part2-final`. See `docs/testing.md` for actual results and limitations.
 
 ## Scope and authority
 

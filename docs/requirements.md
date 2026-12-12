@@ -1,6 +1,6 @@
 # Setlist Lab requirements
 
-Checkpoint 2 design baseline, supplied by the user and reviewed before the authorized Checkpoint 3 scaffold. Checkpoint 4 implements the analysis core and MusicBrainz boundary; distributed/UI work remains gated by an explicit Checkpoint 5 request. Scope and assignment/project distinctions remain canonical in [the approved plan](PART2_PLAN.md); interfaces and concrete limits are in [architecture](architecture.md).
+Checkpoint 2 design baseline, supplied by the user and implemented through Checkpoint 5. Initial verification is recorded in [testing](testing.md); formal refactoring remains gated by the user's review and explicit direction. Scope and assignment/project distinctions remain canonical in [the approved plan](PART2_PLAN.md); interfaces and concrete limits are in [architecture](architecture.md).
 
 ## Context
 

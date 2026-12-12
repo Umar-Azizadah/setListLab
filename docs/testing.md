@@ -1,6 +1,6 @@
 # Verification record
 
-These are actual verification results. Checkpoints 2/3 were recorded December 11, 2026; Checkpoint 4 was recorded December 12, 2026 (America/Los_Angeles). They do not establish complete distributed/UI acceptance.
+These are actual verification results. Checkpoints 2/3 were recorded December 11, 2026; Checkpoints 4/5 were recorded December 12, 2026 (America/Los_Angeles). Initial core, distributed and essential browser acceptance evidence follows; formal refactoring and final submission verification remain later work.
 
 ## Checkpoint 2 — supplied specification review
 
@@ -92,6 +92,67 @@ This is real API retrieval/matching evidence (AC-23), not a claim that a unique 
 
 Launched the final packaged worker with the existing local broker credential environment, without starting RabbitMQ. It initialized the new analysis configuration and its adapter/proxy/facade beans under the worker profile, remained alive, and owned no TCP listening sockets. Startup makes no MusicBrainz request; the live test above is separate. The verification process was stopped afterward; local logs are ignored under `.cache/`.
 
-## Remaining verification
+## Checkpoint 5 — final clean build and deterministic checks
 
-Business REST endpoints, message consumers, report lifecycle storage, Command/State integration, browser checks and end-to-end report flow remain for Checkpoint 5. Publisher-confirm/manual-ack settings are configured, but their delivery behavior has not been exercised. The full stopped-worker report demonstration and distributed/UI acceptance criteria remain pending. Stop before Checkpoint 5 until explicitly requested. No Git commits, tags or formal refactoring were performed.
+Implemented strict REST request/result boundaries, immutable request/event contracts, State-based synchronized reports, the worker Command, confirmed publication, dedicated manual-ack consumers, and the single HTML/CSS/JavaScript screen. No runtime dependency or frontend framework was added.
+
+Ran the cache-isolated `clean verify -B -ntp` command above against the final source. **BUILD SUCCESS: 99 deterministic JUnit cases passed; 0 failures/errors; 3 opt-in cases skipped (102 total).** The skipped cases are MusicBrainzLiveTest, DistributedFlowTest and LiveDistributedFlowTest, which require explicit flags. Both application JARs packaged successfully for Java 25.
+
+The 33 added deterministic cases cover token-level input validation (no coercion, unknown fields, duplicates, bounds, correlation and rebuilt result invariants), broker confirms/returns/nacks/timeouts, safe HTTP failures, legal and concurrent State transitions, Command execution and terminal-confirm-before-ack ordering. The 66 prior core/HTTP fixture cases also passed. `node --test src/test/js/editor-model.test.mjs` separately passed **5/5** UI model cases without npm dependencies.
+
+## Checkpoint 5 — real RabbitMQ, separate JVMs, synthetic metadata
+
+Used the existing Compose broker and a dedicated `setlistlab-tests` virtual host with local credentials exported from ignored `.env`. No demo-root queues were purged. After packaging, ran:
+
+```powershell
+$env:RABBITMQ_VHOST = 'setlistlab-tests'
+$env:RUN_BROKER_TESTS = 'true'
+.\mvnw.cmd '-Dmaven.repo.local=.cache/maven-repository' '-Dtest=DistributedFlowTest' test -B -ntp
+```
+
+Result: **BUILD SUCCESS; 1 multi-scenario acceptance test passed**. ApplicationProcesses launches the packaged REST JAR and a separate test-worker JVM. FixtureWorkerMain registers a test-only primary catalog; the real consumer, Command, Facade, Strategy, Builder, publishers, serializer and broker transport still execute. Test classes are not in application JARs. Observed:
+
+- With worker stopped, one POST returned 202/Location and the report remained Queued. The queued request carried persistent JSON and the matching AMQP correlation ID. Starting the worker completed that same report without resubmission.
+- The four-entry fixture produced 910000ms (15:10), removed only the unlocked 170000ms entry, and returned 740000ms (12:20) under 780000ms (13:00). Original snapshot/entry identities were unchanged.
+- Partial metadata, all-lookup outage, locked infeasibility, equal-duration tie-breaking, empty retained set, invalid REST input, malformed/unknown IDs, missing resources and unsupported HTTP method produced the expected outcomes/status codes.
+- Duplicate/delayed Started/Failed events did not replace a completed result. Unknown report events drained without reconstruction. Unrecoverable malformed requests were rejected; an identifiable invalid event failed its nonterminal report locally.
+- Restarting REST lost its reports; GET returned 404. Previously queued orphan work did not reconstruct them.
+- Fault injection deleted only the test event queue after Started was recorded, making terminal publication unroutable. The worker logged PublisherFailure, stopped its consumer without acknowledging, and the request became ready again with zero request consumers. Its report remained Processing; no false completion or automatic retry loop appeared.
+
+An initial harness assertion compared Jackson LongNode and IntNode representations rather than equal JSON values; it was corrected before the passing run. Browser verification also exposed a missing-resource exception reaching the generic 500 handler; normal HTTP error statuses were preserved before the final clean build and integration run. These are initial implementation corrections, not formal refactoring.
+
+## Checkpoint 5 — live public API through the full distributed flow
+
+Separately enabled `RUN_LIVE_DISTRIBUTED_TEST=true` and ran `-Dtest=LiveDistributedFlowTest test` with the isolated broker virtual host. **BUILD SUCCESS; 1 live end-to-end test passed.** It launched the normal packaged REST and worker JARs, with no fixture catalog, submitted while worker was stopped, then completed the same report after worker startup.
+
+Actual report `07b8400b-94e1-4ecd-9cc9-5ec5f480ff4d` completed with `UNRESOLVED_TRACKS` for three distinct entries containing The District Sleeps Alone Tonight / The Postal Service. No entry reported LOOKUP_UNAVAILABLE. This is real identified MusicBrainz metadata retrieval through the complete request/event flow; ambiguity remained unresolved and no duration or cut was invented. Exact duration/cut assertions above are explicitly synthetic.
+
+Later live reruns did **not** pass the healthy-API assertion: one completed with mixed usable/unavailable metadata, and a subsequent report `8f6d7ac5-d5a6-4130-b7b5-8dc9445b8cc9` correctly became Failed/LOOKUP_OUTAGE with three unresolved entries and no cuts. A single separate identified HTTP diagnostic confirmed MusicBrainz returned **503**, `application/json`, `Retry-After: 1`. No application retry was added and no failed rerun is counted as a pass. The live test assertion was corrected to accept mixed partial metadata only when at least one usable response exists; total outage still fails that opt-in healthy-integration check. The earlier successful full-flow evidence remains valid; external service availability is a current limitation when repeating the live demonstration.
+
+## Checkpoint 5 — browser acceptance
+
+Used the local REST screen at port 18080 with an isolated `setlistlab-ui-tests` virtual host and the explicitly synthetic test worker. The real UI, REST and broker processed all submissions. Browser observations verified:
+
+| Scenario | Observed result |
+| --- | --- |
+| Worker stopped/start | UI showed Queued, then completed the same report ID after worker startup |
+| Illustrative cuts | UI showed 15:10, suggested 2:50 cut, new 12:20 and 0:40 remaining |
+| Edit then undo | Apply stayed disabled, with the draft-changed explanation; resubmission re-enabled valid suggestions |
+| Explicit Apply | Removed only suggested IDs, retained original order/locks, disabled repeat application |
+| Duplicate songs/nonadjacent cuts | Five-entry fixture removed positions 1 and 3; exact retained IDs were positions 2,4,5 in order |
+| Reorder | Move down preserved entry IDs while changing intended positions |
+| Partial metadata | 4:20 known partial runtime, ambiguity/missing reasons, no numeric unknown duration or Apply |
+| Locked infeasibility | Explicit locked-runtime explanation, no cuts |
+| Empty result | Explicit empty-set warning; Apply removed all three; Analyze disabled below three rows |
+| Keyboard/layout | Tab from setlist name focused Minutes; desktop columns and narrow stacked layout were usable |
+| Mobile overflow | At the 390×844 viewport override, layout client/scroll widths both 375px; report began below editor; override reset afterward |
+| Delayed old poll | Test-only HTTP proxy held old/new poll responses. After selecting the new report, releasing old left the new report Queued; releasing new completed the new report. Old data never replaced it |
+| Broker stopped | Explicit submission error; draft name and three entries remained; previous report stayed visible; no automatic POST resubmission |
+
+The delayed-response proxy is a Node built-in HTTP helper in `src/test/js/delayed-response-proxy.mjs`, excluded from production. It holds a first poll and newer polls until its documented test-control POSTs release them; it does not modify browser fetch or the application. Browser console inspection showed no client errors. Test tabs, proxy and application JVMs were closed after checks. A complete screen-reader/accessibility audit and every possible network interleaving were not performed.
+
+## Initial acceptance coverage and stopping point
+
+AC-01/02: strict boundary/model tests plus REST/UI checks. AC-03: actual queued-start flow in two JVMs and browser. AC-04–12: core fixtures and distributed fit/cut/partial/infeasible cases. AC-13/14: UI model and browser identity/revision/delayed-poll checks. AC-15: confirm/return/nack/timeout unit checks and broker-stopped UI submission. AC-16–18: actual outage/duplicate/malformed/unroutable-event flow plus acknowledgement tests. AC-19/20: cache/HTTP boundary tests and all seven actual pattern participants. AC-21: independent JVM launch and report loss after REST restart. AC-22: essential desktop/mobile/keyboard/status checks. AC-23: separately recorded public API calls, including the full distributed live run.
+
+The initial implementation is preserved by local tag `part2-initial` as required by the authorized Checkpoint 5. No remote push, formal refactoring, `part2-final`, or video was performed. Stop for the user's review before Checkpoint 6. Later refactoring must retain real before/after references and rerun the relevant regressions; this record must not be relabeled as post-refactoring evidence.

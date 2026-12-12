@@ -2,13 +2,14 @@
 
 CS3560 Part 2: a distributed concert setlist planner, separate from BytePets.
 
-Current implementation: Checkpoint 4 complete. One Maven project packages separate REST and non-web worker JVMs. The analysis core and MusicBrainz adapter/cache are implemented and tested; REST declares the two queues. Business REST endpoints, broker consumers, lifecycle storage and browser screen remain for Checkpoint 5; `/` currently returns 404. See the [plan](docs/PART2_PLAN.md), [architecture](docs/architecture.md), and [verification record](docs/testing.md).
+Current implementation: complete initial application, Checkpoint 5. One Maven project packages independent REST and worker JVMs. Open the browser to edit 3–5 tracks, lock/reorder entries, submit an asynchronous report, and optionally apply its suggested cuts. See the [architecture and contracts](docs/architecture.md), [seven pattern implementations](docs/patterns.md), and [actual verification](docs/testing.md).
 
 ## Prerequisites and build
 
 - JDK **25**, available as `java` (and `JAVA_HOME` if set must point to JDK 25).
 - Docker Desktop running Linux containers with Docker Compose v2 for broker startup; core/boundary tests do not need a broker.
 - Internet access for the initial Maven dependency and RabbitMQ image downloads.
+- Node.js is optional, used only for the five browser-model tests and the delayed-response acceptance helper; there is no npm install or frontend build.
 
 The Maven Wrapper pins Maven 3.9.16; no global Maven install is required. Spring Boot 3.5.16 supports Java 25 and manages JUnit 5 dependencies.
 
@@ -42,7 +43,7 @@ $env:RABBITMQ_PASSWORD = 'your-local-password'
 java -jar target/setlist-lab-0.1.0-SNAPSHOT-rest.jar
 ```
 
-REST binds `127.0.0.1:8080` and declares durable `analysis.requests` and `analysis.events`. An unavailable broker causes startup to fail clearly. Optional overrides: `REST_PORT`, `RABBITMQ_HOST`, `RABBITMQ_PORT`. If 8080 is occupied, set `$env:REST_PORT = '18080'` before launching; startup verification used this override without stopping the existing service.
+Start REST first. It binds `127.0.0.1:8080`, declares durable `analysis.requests` and `analysis.events`, and consumes report events. Open [Setlist Lab](http://127.0.0.1:8080/). An unavailable broker causes startup to fail clearly. Optional overrides: `REST_PORT`, `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_VHOST` (default `/`). If 8080 is occupied, set `$env:REST_PORT = '18080'` before launching and open port 18080 instead; verification left the existing service on 8080 untouched.
 
 In a separate worker terminal, export the same credentials and run:
 
@@ -52,13 +53,22 @@ $env:RABBITMQ_PASSWORD = 'your-local-password'
 java -jar target/setlist-lab-0.1.0-SNAPSHOT-worker.jar
 ```
 
-The worker stays running without an HTTP listener and scans only its own package. Its configuration now wires the facade, exact strategy, caching proxy and adapter, but the worker remains idle until consumers are implemented in Checkpoint 5. It makes no MusicBrainz calls merely by starting. Neither process launches the other. In IntelliJ, run `com.setlistlab.rest.RestApplication` or `com.setlistlab.worker.WorkerApplication` with the same environment variables.
+The worker has no HTTP listener. It consumes requests, publishes Started, executes an analysis Command through the facade, and publishes Completed/Failed before acknowledging work. Track resolution uses the bounded proxy and identified/rate-limited MusicBrainz adapter. Neither process launches the other. In IntelliJ, run `com.setlistlab.rest.RestApplication` or `com.setlistlab.worker.WorkerApplication` with the same environment variables.
 
-Use Ctrl+C in each terminal to stop its process. Stop the broker with `docker compose down`; this preserves its data volume. Reports will be in memory in the future implementation, so restarting REST will lose them.
+Use Ctrl+C in each terminal to stop its process. Stop the broker with `docker compose down`; this preserves its data volume. Reports are in memory: restarting REST loses all report records. A failed consumer connection stops rather than automatically recovering; restart the affected process deliberately when the broker is available. A disconnected event consumer can leave reports waiting, so watch process logs during the local demonstration. No exactly-once or REST restart recovery is promised.
+
+## Stopped-worker demonstration
+
+1. Start the broker and REST; leave the worker stopped.
+2. Open the main screen, enter a valid setlist, and select Analyze. The report stays Queued.
+3. Start the worker using the separate command above. The same report ID completes without resubmission. Processing may be brief between polls.
+4. Review durations or unresolved reasons. Apply suggestions only if all durations resolve and the draft has not changed. Edit-and-undo still invalidates Apply for that report.
+
+MusicBrainz can contain several recordings with identical title/artist. Such ambiguity produces a completed partial report with no cuts; edit the text or choose different tracks and analyze again. No version is guessed. The illustrative 15:10 → 12:20 example is verified with explicitly synthetic test metadata, not claimed as the timing of a particular public recording.
 
 ## Core and MusicBrainz verification
 
-The ordinary `clean verify` command runs deterministic core tests and local HTTP fixtures; it skips the opt-in public API test. Tests cover exact optimization/locks/ties, partial and failed reports, Builder validation, bounded LRU caching, matching/missing data, HTTP identification, escaping, pacing, and timeout/no-retry behavior. No broker is required for these checks.
+The ordinary `clean verify` command runs deterministic Java tests and local HTTP fixtures; three live/broker test cases are opt-in. It covers core rules, REST validation, report State transitions, Command invocation, confirms/returns/timeouts, and acknowledgement ordering. No broker is required for these checks. If Node.js is installed, run `node --test src/test/js/editor-model.test.mjs` for the UI model checks.
 
 To run the separate live smoke test:
 
@@ -71,8 +81,36 @@ Remove-Item Env:MUSICBRAINZ_LIVE_TEST
 
 `MUSICBRAINZ_CONTACT` configures the real project URL/contact in `SetlistLab/0.1 (...)`; the worker and live test default to this repository URL. Requests are spaced by at least 1.1 seconds with five-second connect/request timeouts and no application HTTP retries. A successful smoke test establishes retrieval and parsing of live metadata, including unresolved ambiguity; it does not require guessing a recording or a duration. The actual observed result is recorded in `docs/testing.md`.
 
+Public-service availability is external: during initial verification, a successful live run was followed by MusicBrainz 503 responses. A total outage yields Failed/LOOKUP_OUTAGE; mixed successful/unavailable lookups yield a completed partial report. Healthy-API smoke tests can fail during such outages; ordinary deterministic tests remain independent of that service.
+
+## Real distributed acceptance tests
+
+After `clean verify`, keep the broker running and export the same credentials in the test terminal. Create an isolated virtual host; replace `your-local-username` with the username from `.env`:
+
+```powershell
+docker compose exec -T rabbitmq rabbitmqctl add_vhost setlistlab-tests
+docker compose exec -T rabbitmq rabbitmqctl set_permissions -p setlistlab-tests your-local-username '.*' '.*' '.*'
+$env:RABBITMQ_VHOST = 'setlistlab-tests'
+$env:RUN_BROKER_TESTS = 'true'
+.\mvnw.cmd '-Dtest=DistributedFlowTest' test
+Remove-Item Env:RUN_BROKER_TESTS
+```
+
+This launches separate REST and worker JVMs and communicates through the real broker. Only this test worker replaces MusicBrainz with fixture metadata; that class is in test sources and is excluded from application JARs. The harness refuses `/` and active consumers, and purges its two isolated queues. Its final fault-injection scenario deletes the test event queue; REST recreates it on the next startup.
+
+For a separate complete flow using the normal packaged worker and real MusicBrainz:
+
+```powershell
+$env:RUN_LIVE_DISTRIBUTED_TEST = 'true'
+.\mvnw.cmd '-Dtest=LiveDistributedFlowTest' test
+Remove-Item Env:RUN_LIVE_DISTRIBUTED_TEST
+Remove-Item Env:RABBITMQ_VHOST
+```
+
+Do not run these against a virtual host containing work you want to keep. No application process should already be using the test virtual host. Logs are local under ignored `.cache/integration/`; the harness stops its own JVMs. Test outcomes and browser acceptance observations are canonical in [testing.md](docs/testing.md).
+
 ## Checkpoint boundaries
 
-The supplied [requirements](docs/requirements.md), [use cases](docs/use-cases.md), [acceptance criteria](docs/acceptance-criteria.md), [architecture](docs/architecture.md), [UI design](docs/ui-design.md), and [Class, Sequence and Component diagrams](docs/uml/) govern later implementation. Required build/startup verification does not establish that any feature acceptance scenario passes. The actual prompt log is in [docs/ai/prompts.md](docs/ai/prompts.md).
+The supplied [requirements](docs/requirements.md), [use cases](docs/use-cases.md), [acceptance criteria](docs/acceptance-criteria.md), [architecture](docs/architecture.md), [UI design](docs/ui-design.md), and [Class, Sequence and Component diagrams](docs/uml/) govern this implementation. The actual prompt log is in [docs/ai/prompts.md](docs/ai/prompts.md).
 
-Checkpoint 5 requires a new explicit request. Formal refactoring remains user-directed after the verified initial application is tagged `part2-initial`; the final verified version will be tagged `part2-final`. No tags or commits are created automatically.
+Checkpoint 5 preserves the verified initial implementation with `part2-initial`. Stop here for the user's review and selection of refactoring work. Checkpoint 6 does not begin automatically. `part2-final`, final submission review and video preparation remain later work; no source or tags are pushed automatically.

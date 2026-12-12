@@ -255,3 +255,17 @@ Actual request:
 ````text
 cls
 ````
+
+## 6. Complete initial distributed application and stop before refactoring
+
+Purpose: execute only Checkpoint 5 using the reviewed design and repository guidance.
+
+Significant outcome: implemented custom REST endpoints, strict JSON/message validation, in-memory State-based report ownership, the worker Command, confirmed RabbitMQ publication/manual acknowledgements, and the approved single-screen UI. Final clean verification passed 99 deterministic Java cases with three opt-in cases skipped; five JavaScript model checks passed. Separate real-broker/two-JVM fixture acceptance and normal-worker/live-MusicBrainz end-to-end checks passed. Browser checks covered Queued/start/completion, cuts/Apply, duplicates/order, stale revisions and delayed responses, partial/infeasible/empty outcomes, keyboard/mobile behavior and broker failure. Actual commands, observations, corrections and limits are in `docs/testing.md`. All seven patterns have source references. Checkpoint 5 includes a local implementation commit and `part2-initial` tag preserving the verified application. No push, formal refactoring or final tag is included; work stops for user review before Checkpoint 6.
+
+Live-verification limitation: after the successful full-flow run, later healthy-API reruns failed as metadata became partially and then totally unavailable. A separate diagnostic returned MusicBrainz HTTP 503. The app preserved the specified partial/Failed behavior; the failed reruns are recorded as failures in `docs/testing.md`, and no automatic retry or fabricated success was introduced.
+
+Actual request:
+
+````text
+Proceed with Checkpoint 5 of PART2_PLAN.md. Follow the approved design specifications and AGENTS.md. Stop after completing Checkpoint 5, and do not begin formal refactoring.
+````

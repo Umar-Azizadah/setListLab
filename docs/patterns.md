@@ -1,6 +1,6 @@
 # Pattern implementation evidence
 
-The reviewed [Class diagram](uml/class.puml) and [architecture](architecture.md) specify all seven patterns. Checkpoint 4 implements five; Command and State remain intentionally pending until the distributed workflow is authorized in Checkpoint 5. This table does not claim the complete application or all seven patterns already work.
+The reviewed [Class diagram](uml/class.puml) and [architecture](architecture.md) specify all seven patterns. All seven now have concrete participants in the Checkpoint 5 initial application. This is initial implementation evidence; formal refactoring has not begun.
 
 | Pattern | Current source and responsibility | Verification |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ The reviewed [Class diagram](uml/class.puml) and [architecture](architecture.md)
 | Strategy | [CutSelectionStrategy](../src/main/java/com/setlistlab/analysis/CutSelectionStrategy.java) is used by the facade; [ExhaustiveCutSelectionStrategy](../src/main/java/com/setlistlab/analysis/ExhaustiveCutSelectionStrategy.java) provides exact subset selection | Fewest cuts, closest fit, deterministic lexical ties, locks, equality and empty retained set |
 | Builder | [AnalysisReport.Builder](../src/main/java/com/setlistlab/contracts/AnalysisReport.java) is the only product construction path; derives/checks totals and validates coverage, outcome and suggestions against the snapshot | Rejects inconsistent totals, invalid outcomes, unresolved cuts, locked/foreign/repeated/unsorted removal IDs |
 | Facade | [SetlistAnalysisFacade](../src/main/java/com/setlistlab/analysis/SetlistAnalysisFacade.java) coordinates catalog, totals, strategy and Builder; carries safe failure/partial information | Completed, partial, outage, unexpected-error and overflow scenarios |
-| Command | Planned: worker consumer invokes AnalyzeSetlistCommand with immutable AnalysisRequested data and facade receiver | Pending Checkpoint 5; no executable serialization or extra command hierarchy |
-| State | Planned: ReportContext delegates synchronized lifecycle transitions to Queued/Processing/Completed/Failed state implementations | Pending Checkpoint 5; terminal events must never regress |
+| Command | [AnalysisRequestConsumer](../src/main/java/com/setlistlab/worker/AnalysisRequestConsumer.java) is the invoker; [AnalyzeSetlistCommand](../src/main/java/com/setlistlab/worker/AnalyzeSetlistCommand.java) holds immutable AnalysisRequested data and calls its SetlistAnalysisFacade receiver | Unit and real separate-JVM broker tests verify Started → execution → confirmed terminal publication → ack; no executable serialization or command hierarchy |
+| State | [ReportContext](../src/main/java/com/setlistlab/rest/ReportContext.java) synchronizes and delegates transitions through [ReportState](../src/main/java/com/setlistlab/rest/ReportState.java) to QueuedState, ProcessingState, CompletedState and FailedState in the same package | Unit tests cover terminal-before-Started, duplicate events and concurrent completion/failure; actual event-consumer checks verify first-terminal-wins |
 
 [AnalysisConfiguration](../src/main/java/com/setlistlab/worker/AnalysisConfiguration.java) wires the proxy/adapter, strategy and facade in the worker only. Snapshot/resolution values are immutable; catalog cache values do not contain entry IDs. No additional pattern or alternate algorithm was added for demonstration. Results and limits are recorded once in [testing](testing.md).

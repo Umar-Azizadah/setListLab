@@ -2,7 +2,7 @@
 
 ## Status and boundaries
 
-Overall scope, architecture, analysis rules, seven patterns, and the simplifications below are approved. This is CS3560 Part 2, a separate application and repository from BytePets. **Checkpoints 2–4 are complete; stop before checkpoint 5 until explicitly requested.** The supplied design specifications are the reviewed baseline and settle the provisional details below. The Java 25 scaffold, analysis core, and MusicBrainz boundary are implemented; the distributed feature flow and UI remain pending. Actual evidence is in [testing.md](testing.md).
+Overall scope, architecture, analysis rules, seven patterns, and the simplifications below are approved. This is CS3560 Part 2, a separate application and repository from BytePets. **Checkpoints 2–5 are complete; stop for the user's review before Checkpoint 6.** The supplied design specifications remain the baseline. The initial Java 25 distributed application and UI are implemented and verified; `part2-initial` preserves that version. Formal refactoring, `part2-final`, and final video/submission work remain pending. Actual evidence is in [testing.md](testing.md).
 
 ## Assignment requirements and evidence
 
@@ -148,7 +148,7 @@ Create later documents only when their checkpoint is requested. Checkpoint 3 add
 
 Use JUnit 5 for exact cut rules, locks, ties, equality boundaries, partial data, cache bounds/hits, report invariants, and state transitions. Use small HTTP fixtures/fakes for matching, missing lengths and timeout/error mapping; ordinary tests must not depend on public service availability. Verify real MusicBrainz access separately.
 
-Acceptance evidence must cover: worker stopped → submit once → Queued → start worker → same report completes; fit/no cuts; illustrative 15:10 → remove unlocked 2:50 → 12:20 under 13:00; fewest-cuts priority and closest-runtime tie; locked infeasibility; ambiguous/missing data with no cuts; order-preserving Apply; stale-report protection; and clear broker/API failure. Verify the actual REST → broker → worker → broker → REST flow, correlation and acknowledgements. Keep fixtures distinct from live evidence. Record actual results only after execution. Checkpoint 4 verifies the core/boundary with deterministic tests and a separate real API smoke test; distributed and UI acceptance checks remain pending.
+Acceptance evidence must cover: worker stopped → submit once → Queued → start worker → same report completes; fit/no cuts; illustrative 15:10 → remove unlocked 2:50 → 12:20 under 13:00; fewest-cuts priority and closest-runtime tie; locked infeasibility; ambiguous/missing data with no cuts; order-preserving Apply; stale-report protection; and clear broker/API failure. Checkpoint 5 verifies the actual REST → broker → worker → broker → REST flow, essential failures and browser behavior. Fixtures and live evidence remain distinct; [testing.md](testing.md) records commands, coverage and limits rather than treating every criterion as one automated test.
 
 ## Seven checkpoints and Git strategy
 
@@ -164,7 +164,7 @@ Work one explicitly requested checkpoint at a time. Suggested commit messages ar
 | 6   | STOP for developer-directed refactoring review; implement only approved improvements; record before/after, benefits, and actual regression results | Focused `refactor:` commits                                    |
 | 7   | Verify final setup/tests/docs, explain final code/message flow, prepare video/submission; preserve final verified implementation                   | Final documentation/check commits; tag `part2-final`           |
 
-Use focused commits within a checkpoint when useful. Do not auto-advance or revisit completed checkpoints absent a blocking issue/user request. Prefer terminal builds/tests. Do not commit or push unless requested; no commits or tags were created during checkpoint 3. Infrastructure setup was authorized for checkpoint 3 only; do not automatically advance to feature work.
+Use focused commits within a checkpoint when useful. Do not auto-advance or revisit completed checkpoints absent a blocking issue/user request. Prefer terminal builds/tests. Do not commit or push unless requested. The explicitly authorized Checkpoint 5 includes preserving the verified working application with `part2-initial`, requiring a local implementation commit for that tag; no push is authorized. Stop before formal refactoring.
 
 ## Refactoring and submission
 
